@@ -89,7 +89,11 @@ export const KidsModeProvider = ({ children }: { children: React.ReactNode }) =>
   const verifyPin = async () => {
     if (!gateTarget || !/^\d{4,6}$/.test(pin)) return;
     setVerifying(true);
-    const { data, error } = await supabase.rpc("verify_kids_parent_pin", { p_pin: pin });
+    const verifyParentPin = supabase.rpc as unknown as (
+      name: string,
+      args: Record<string, unknown>,
+    ) => PromiseLike<{ data: unknown; error: Error | null }>;
+    const { data, error } = await verifyParentPin("verify_kids_parent_pin", { p_pin: pin });
     setVerifying(false);
     if (error || data !== true) {
       setPin("");

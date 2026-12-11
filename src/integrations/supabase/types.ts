@@ -305,6 +305,311 @@ export type Database = {
         }
         Relationships: []
       }
+      kid_learning_progress: {
+        Row: {
+          attempts_count: number
+          best_score: number
+          checkpoint: NonNullable<Json>
+          id: string
+          kid_id: string
+          last_position: number
+          module_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts_count?: number
+          best_score?: number
+          checkpoint?: NonNullable<Json>
+          id?: string
+          kid_id: string
+          last_position?: number
+          module_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          attempts_count?: number
+          best_score?: number
+          checkpoint?: NonNullable<Json>
+          id?: string
+          kid_id?: string
+          last_position?: number
+          module_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kid_learning_progress_kid_id_fkey"
+            columns: ["kid_id"]
+            isOneToOne: false
+            referencedRelation: "kid_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kid_learning_progress_module_id_fkey"
+            columns: ["module_id"]
+            isOneToOne: false
+            referencedRelation: "learning_modules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kid_profiles: {
+        Row: {
+          age: number
+          age_tier: string | null
+          avatar_key: string
+          created_at: string
+          display_name: string
+          id: string
+          parent_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          age: number
+          age_tier?: never
+          avatar_key?: string
+          created_at?: string
+          display_name: string
+          id?: string
+          parent_id: string
+          updated_at?: string
+        }
+        Update: {
+          age?: number
+          age_tier?: never
+          avatar_key?: string
+          created_at?: string
+          display_name?: string
+          id?: string
+          parent_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      kid_quiz_attempts: {
+        Row: {
+          duration_seconds: number
+          id: string
+          kid_id: string
+          module_id: string
+          review: NonNullable<Json>
+          score_percent: number
+          submitted_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          duration_seconds?: number
+          id?: string
+          kid_id: string
+          module_id: string
+          review?: NonNullable<Json>
+          score_percent: number
+          submitted_at?: string
+        }
+        Update: {
+          duration_seconds?: number
+          id?: string
+          kid_id?: string
+          module_id?: string
+          review?: NonNullable<Json>
+          score_percent?: number
+          submitted_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kid_quiz_attempts_kid_id_fkey"
+            columns: ["kid_id"]
+            isOneToOne: false
+            referencedRelation: "kid_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kid_quiz_attempts_module_id_fkey"
+            columns: ["module_id"]
+            isOneToOne: false
+            referencedRelation: "learning_modules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kids_parent_settings: {
+        Row: {
+          failed_attempts: number
+          locked_until: string | null
+          parent_id: string
+          pin_hash: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          failed_attempts?: number
+          locked_until?: string | null
+          parent_id: string
+          pin_hash: string
+          updated_at?: string
+        }
+        Update: {
+          failed_attempts?: number
+          locked_until?: string | null
+          parent_id?: string
+          pin_hash?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      learning_modules: {
+        Row: {
+          age_tier: string
+          created_at: string
+          description: string
+          id: string
+          is_active: boolean
+          lesson_content: string
+          slug: string
+          sort_order: number
+          subject: string
+          time_limit_seconds: number | null
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          age_tier: string
+          created_at?: string
+          description?: string
+          id?: string
+          is_active?: boolean
+          lesson_content: string
+          slug: string
+          sort_order: number
+          subject: string
+          time_limit_seconds?: number | null
+          title: string
+        }
+        Update: {
+          age_tier?: string
+          created_at?: string
+          description?: string
+          id?: string
+          is_active?: boolean
+          lesson_content?: string
+          slug?: string
+          sort_order?: number
+          subject?: string
+          time_limit_seconds?: number | null
+          title?: string
+        }
+        Relationships: []
+      }
+      learning_quiz_items: {
+        Row: {
+          correct_option: string
+          explanation: string
+          id: string
+          module_id: string
+          options: NonNullable<Json>
+          prompt: string
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          correct_option: string
+          explanation: string
+          id?: string
+          module_id: string
+          options: NonNullable<Json>
+          prompt: string
+          sort_order: number
+        }
+        Update: {
+          correct_option?: string
+          explanation?: string
+          id?: string
+          module_id?: string
+          options?: NonNullable<Json>
+          prompt?: string
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "learning_quiz_items_module_id_fkey"
+            columns: ["module_id"]
+            isOneToOne: false
+            referencedRelation: "learning_modules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketplace_products: {
+        Row: {
+          age_tier: string
+          author: string
+          cover_url: string | null
+          created_at: string
+          description: string
+          format: string
+          id: string
+          is_active: boolean
+          is_approved: boolean
+          is_kids_safe: boolean
+          price_kes: number
+          requested_kids_safe: boolean
+          seller_id: string
+          stock: number
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          age_tier: string
+          author?: string
+          cover_url?: string | null
+          created_at?: string
+          description?: string
+          format?: string
+          id?: string
+          is_active?: boolean
+          is_approved?: boolean
+          is_kids_safe?: boolean
+          price_kes: number
+          requested_kids_safe?: boolean
+          seller_id: string
+          stock?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          age_tier?: string
+          author?: string
+          cover_url?: string | null
+          created_at?: string
+          description?: string
+          format?: string
+          id?: string
+          is_active?: boolean
+          is_approved?: boolean
+          is_kids_safe?: boolean
+          price_kes?: number
+          requested_kids_safe?: boolean
+          seller_id?: string
+          stock?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_products_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "seller_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       newsletter_subscribers: {
         Row: {
           created_at: string
@@ -459,6 +764,58 @@ export type Database = {
         }
         Relationships: []
       }
+      seller_accounts: {
+        Row: {
+          bio: string
+          city: string
+          created_at: string
+          delivery_coverage: string
+          fee_disclosure_accepted_at: string
+          future_fee_usd: number
+          id: string
+          is_active: boolean
+          launch_plan: string
+          public_phone: string
+          status: string
+          store_name: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          bio?: string
+          city?: string
+          created_at?: string
+          delivery_coverage?: string
+          fee_disclosure_accepted_at: string
+          future_fee_usd?: number
+          id?: string
+          is_active?: boolean
+          launch_plan?: string
+          public_phone: string
+          status?: string
+          store_name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          bio?: string
+          city?: string
+          created_at?: string
+          delivery_coverage?: string
+          fee_disclosure_accepted_at?: string
+          future_fee_usd?: number
+          id?: string
+          is_active?: boolean
+          launch_plan?: string
+          public_phone?: string
+          status?: string
+          store_name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       suppressed_emails: {
         Row: {
           created_at: string
@@ -505,9 +862,42 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      marketplace_catalog: {
+        Row: {
+          age_tier: string | null
+          author: string | null
+          cover_url: string | null
+          description: string | null
+          format: string | null
+          id: string | null
+          is_kids_safe: boolean | null
+          price_kes: number | null
+          requested_kids_safe: boolean | null
+          seller_bio: string | null
+          seller_city: string | null
+          seller_id: string | null
+          seller_phone: string | null
+          stock: number | null
+          store_name: string | null
+          title: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_products_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "seller_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
+      create_kid_profile: {
+        Args: { p_age: number; p_avatar_key?: string; p_display_name: string }
+        Returns: Json
+      }
       delete_email: {
         Args: { message_id: number; queue_name: string }
         Returns: boolean
@@ -519,6 +909,10 @@ export type Database = {
       enqueue_email: {
         Args: { payload: Json; queue_name: string }
         Returns: number
+      }
+      get_kid_quiz: {
+        Args: { p_kid_id: string; p_module_id: string }
+        Returns: Json
       }
       has_role: {
         Args: {
@@ -544,6 +938,37 @@ export type Database = {
           read_ct: number
         }[]
       }
+      register_seller: {
+        Args: {
+          p_accept_future_fee: boolean
+          p_bio: string
+          p_city: string
+          p_delivery_coverage: string
+          p_public_phone: string
+          p_store_name: string
+        }
+        Returns: Json
+      }
+      save_kid_learning_checkpoint: {
+        Args: {
+          p_checkpoint: Json
+          p_kid_id: string
+          p_last_position: number
+          p_module_id: string
+        }
+        Returns: boolean
+      }
+      set_kids_parent_pin: { Args: { p_pin: string }; Returns: boolean }
+      submit_kid_quiz: {
+        Args: {
+          p_answers: Json
+          p_duration_seconds?: number
+          p_kid_id: string
+          p_module_id: string
+        }
+        Returns: Json
+      }
+      verify_kids_parent_pin: { Args: { p_pin: string }; Returns: boolean }
     }
     Enums: {
       app_role: "job_seeker" | "employer" | "admin"

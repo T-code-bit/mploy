@@ -914,6 +914,10 @@ export type Database = {
         Args: { p_kid_id: string; p_module_id: string }
         Returns: Json
       }
+      has_kids_parent_pin: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

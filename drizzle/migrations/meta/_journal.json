@@ -8,6 +8,13 @@
       "when": 1796977997759,
       "tag": "0000_kids_center_marketplace_security",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797165345377,
+      "tag": "0001_secure_kids_progression_and_pin_setup",
+      "breakpoints": true
     }
   ]
 }

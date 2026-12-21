@@ -26,7 +26,7 @@ M-Ploy helps job seekers find reviewed job listings, build ATS-friendly CVs, tra
 
 - **Reviewed job listings** — listings are checked before publishing; those that pass verification show a Verified badge. Always check the badge and never pay anyone to apply.
 - **ATS CV builder** — 6 templates with keyword/match scoring. CV export costs **KES 10 per CV on every plan, including Premium**.
-- **Ready-to-Work Academy** — 8 self-paced courses (CV writing, interviews, communication, etiquette, personal branding, job search, freelancing, digital literacy) with lessons unlocked by plan: 3 free, 10 on Basic, all on Premium.
+- **Ready-to-Work Academy** — 8 self-paced courses (CV writing, interviews, communication, etiquette, personal branding, job search, freelancing, digital literacy) with lessons unlocked in catalogue order by plan: first 3 on Free, first 10 on Basic, all 36 on Premium (no monthly reset).
 - **Employer dashboard** — post roles and manage the applicant pipeline.
 - **Subscriptions via Paystack** — Free, Basic (KES 999/month) and Premium (KES 1,999/month), payable by M-Pesa, card and other Paystack methods. Features marked "coming soon" in pricing are not part of today's price.
 - **M-Ploy Kids** — age-tiered learning and quizzes under a parent/guardian account.

@@ -12,7 +12,7 @@ export const SUBSCRIPTION_TIERS = {
     features: [
       "Browse job listings",
       "1 basic CV template",
-      "3 free academy lessons",
+      "First 3 Academy lessons",
       "Job alerts (coming soon)",
     ],
     limits: {
@@ -33,7 +33,7 @@ export const SUBSCRIPTION_TIERS = {
     features: [
       "Unlimited job listings",
       "All CV templates",
-      "10 academy lessons/month",
+      "First 10 Academy lessons unlocked",
       "Apply to unlimited jobs",
       "Job alerts (coming soon)",
     ],
@@ -55,7 +55,7 @@ export const SUBSCRIPTION_TIERS = {
     features: [
       "Everything in Basic",
       "ATS score reports",
-      "Full academy access (all 8 courses)",
+      "All Academy lessons (36, across 8 courses)",
       "Priority support",
       "CV review & feedback (coming soon)",
       "Mock interview practice (coming soon)",

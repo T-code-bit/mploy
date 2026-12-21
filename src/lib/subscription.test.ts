@@ -39,4 +39,17 @@ describe("SUBSCRIPTION_TIERS honesty", () => {
     expect(SUBSCRIPTION_TIERS.basic.limits.academyLessons).toBe(10);
     expect(SUBSCRIPTION_TIERS.premium.limits.academyLessons).toBe(Infinity);
   });
+
+  it("academy copy describes first-N-total gating, not a monthly allowance", () => {
+    // Gating unlocks the first N lessons in catalogue order with no
+    // monthly reset, so plan copy must never promise lessons per month.
+    for (const tier of Object.values(SUBSCRIPTION_TIERS)) {
+      const features = tier.features.join(" ").toLowerCase();
+      expect(features).not.toContain("lessons/month");
+      expect(features).not.toContain("lessons per month");
+    }
+    expect(SUBSCRIPTION_TIERS.free.features).toContain("First 3 Academy lessons");
+    expect(SUBSCRIPTION_TIERS.basic.features).toContain("First 10 Academy lessons unlocked");
+    expect(SUBSCRIPTION_TIERS.premium.features).toContain("All Academy lessons (36, across 8 courses)");
+  });
 });

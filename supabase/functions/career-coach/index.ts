@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2.57.2"
 import { getIntegrationSetting } from "../_shared/integration-settings.ts"
 import { activeTier } from "../_shared/security.ts"
+import { careerCoachChain, careerCoachPrimary, DEFAULT_GROQ_MODEL, validModelId } from "../_shared/provider-chain.ts"
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -443,6 +444,26 @@ const geminiContents = async (messages: NormalizedMessage[]) => {
   return contents
 }
 
+// Groq (OpenAI-compatible chat completions) is text-only for our
+// purposes: document attachments are inlined as extracted text, and
+// if any attachment cannot be extracted (images, binary PDFs) Groq
+// is skipped entirely so it never answers about a file it cannot see.
+const groqMessages = async (messages: NormalizedMessage[]) => {
+  const output: Array<{ role: string; content: string }> = [
+    { role: "system", content: SYSTEM_PROMPT },
+  ]
+  for (const message of messages) {
+    let text = message.text
+    for (const attachment of message.attachments) {
+      const extracted = await extractDocumentText(attachment)
+      if (!extracted) return null
+      text += `${text ? "\n\n" : ""}Attached file "${attachment.name}":\n${extracted.slice(0, 80_000)}`
+    }
+    if (text.trim()) output.push({ role: message.role, content: text })
+  }
+  return output.length > 1 ? output : null
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders })
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405)
@@ -496,11 +517,14 @@ serve(async (req) => {
     }
 
     const configuredProvider = await getIntegrationSetting(admin, "ai_provider")
-    const primaryProvider = configuredProvider === "openai" ? "openai" : "gemini"
-    // Fallback chain: primary provider -> other provider (if its key is
-    // configured). Gemini also walks its model list on 400/404 AND on
-    // 429/5xx (e.g. 503 "model experiencing high demand", the failure
-    // that broke the coach) instead of retrying the same overloaded model.
+    const primaryProvider = careerCoachPrimary(configuredProvider)
+    // Fallback chain (see _shared/provider-chain.ts): configured
+    // Gemini -> Groq -> remaining Gemini models -> OpenAI -> canned
+    // guidance. Groq's free tier replaces the out-of-quota OpenAI
+    // slot; a provider with no key configured is skipped silently.
+    // Gemini walks its model list on 400/404 AND on 429/5xx (e.g.
+    // 503 "model experiencing high demand", the failure that broke
+    // the coach) instead of retrying the same overloaded model.
 
     const tryGemini = async (mode: "configured" | "all" = "all"): Promise<Response | null> => {
       const apiKey = await getIntegrationSetting(admin, "gemini_api_key")
@@ -604,17 +628,71 @@ serve(async (req) => {
       return null
     }
 
+    const tryGroq = async (): Promise<Response | null> => {
+      const apiKey = (await getIntegrationSetting(admin, "groq_api_key"))
+        || Deno.env.get("GROQ_API_KEY")
+        || null
+      if (!apiKey) return null
+      const configuredModel = (await getIntegrationSetting(admin, "groq_model"))
+        || Deno.env.get("GROQ_MODEL")
+        || null
+      const model = validModelId(configuredModel) ? configuredModel : DEFAULT_GROQ_MODEL
+      const chatMessages = await groqMessages(messages)
+      if (!chatMessages) {
+        console.warn("career-coach Groq skipped: attachment cannot be read as text")
+        return null
+      }
+      let res: Response
+      try {
+        res = await fetchWithHeaderTimeout("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model,
+            messages: chatMessages,
+            stream: false,
+            max_tokens: 1200,
+            temperature: 0.35,
+          }),
+        })
+      } catch (error) {
+        console.warn("career-coach Groq timeout/error:", error instanceof Error ? error.message : String(error))
+        return null
+      }
+      const detail = await res.text().catch(() => "")
+      if (res.ok) {
+        try {
+          const data = JSON.parse(detail)
+          const text = data.choices?.[0]?.message?.content
+          if (typeof text === "string" && text.trim()) return sseTextResponse(text)
+          console.warn("career-coach Groq empty reply:", model)
+        } catch {
+          console.warn("career-coach Groq unparseable reply:", model)
+        }
+        return null
+      }
+      // 401 (bad key), 429 (free-tier rate limit), 5xx: fall through
+      // to the next provider, never surface provider errors to users.
+      console.warn("career-coach Groq unavailable:", model, res.status, detail.slice(0, 300))
+      return null
+    }
+
     // Attempt order keeps latency sane when a provider is overloaded:
-    // primary provider first, then the other provider, then any
-    // remaining Gemini models, then canned guidance below.
+    // primary provider first, then Groq, then any remaining Gemini
+    // models, then OpenAI, then canned guidance below.
+    const attempts = {
+      "gemini-configured": () => tryGemini("configured"),
+      "gemini-all": () => tryGemini(),
+      "groq": () => tryGroq(),
+      "openai": () => tryOpenAI(),
+    } as const
     let upstream: Response | null = null
-    if (primaryProvider === "gemini") {
-      upstream = await tryGemini("configured")
-      if (!upstream) upstream = await tryOpenAI()
-      if (!upstream) upstream = await tryGemini()
-    } else {
-      upstream = await tryOpenAI()
-      if (!upstream) upstream = await tryGemini()
+    for (const step of careerCoachChain(primaryProvider)) {
+      upstream = await attempts[step]()
+      if (upstream) {
+        console.log("career-coach served by:", step)
+        break
+      }
     }
 
     if (!upstream) {

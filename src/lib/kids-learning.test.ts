@@ -191,3 +191,28 @@ describe("parent PIN format and schema errors", () => {
     expect(isMissingKidsSchemaError(null)).toBe(false);
   });
 });
+
+import { requiresParentPin } from "./kids-learning";
+
+describe("kids parent PIN gate policy", () => {
+  it("allows the first profile selection ungated", () => {
+    expect(requiresParentPin({ action: "switch-profile", activeKidId: null, targetKidId: "a" })).toBe(false);
+  });
+  it("gates switching away from an active learner", () => {
+    expect(requiresParentPin({ action: "switch-profile", activeKidId: "a", targetKidId: "b" })).toBe(true);
+    expect(requiresParentPin({ action: "switch-profile", activeKidId: "a", targetKidId: null })).toBe(true);
+  });
+  it("does not gate re-tapping the active learner", () => {
+    expect(requiresParentPin({ action: "switch-profile", activeKidId: "a", targetKidId: "a" })).toBe(false);
+  });
+  it("gates adding a learner only once one is active", () => {
+    expect(requiresParentPin({ action: "add-learner", activeKidId: null })).toBe(false);
+    expect(requiresParentPin({ action: "add-learner", activeKidId: "a" })).toBe(true);
+  });
+  it("always gates parent page and exit, except verified admins", () => {
+    expect(requiresParentPin({ action: "parent", activeKidId: null })).toBe(true);
+    expect(requiresParentPin({ action: "exit", activeKidId: "a" })).toBe(true);
+    expect(requiresParentPin({ action: "exit", activeKidId: "a", isAdmin: true })).toBe(false);
+    expect(requiresParentPin({ action: "switch-profile", activeKidId: "a", targetKidId: "b", isAdmin: true })).toBe(false);
+  });
+});

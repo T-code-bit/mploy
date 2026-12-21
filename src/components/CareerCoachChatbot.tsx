@@ -87,7 +87,7 @@ const validateChatAttachment = (file: File) => {
 const responseErrorMessage = async (response: Response) => {
   try {
     const payload = await response.json();
-    if ((response.status === 400 || response.status === 413) && typeof payload?.error === "string") {
+    if ([400, 401, 403, 413, 429].includes(response.status) && typeof payload?.error === "string") {
       return payload.error;
     }
   } catch {

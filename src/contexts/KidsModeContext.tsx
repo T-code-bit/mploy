@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
 import { hasParentPin, setParentPin, verifyParentPin } from "@/lib/kids-api";
-import { friendlyKidsError, isValidParentPin } from "@/lib/kids-learning";
+import { friendlyKidsError, isValidParentPin, requiresParentPin } from "@/lib/kids-learning";
 
 const KIDS_MODE_KEY = "mploy-kids-mode";
 const ACTIVE_KID_KEY = "mploy-active-kid";
@@ -14,7 +14,10 @@ const KIDS_PARENT_PATH = "/kids/parent";
 
 interface GateTarget {
   path: string;
-  kind: "exit" | "parent";
+  kind: "exit" | "parent" | "switch" | "add";
+  targetKidId?: string | null;
+  targetKidName?: string;
+  onAuthorized?: () => void;
 }
 
 interface KidsModeValue {
@@ -22,6 +25,10 @@ interface KidsModeValue {
   setActiveKidId: (id: string | null) => void;
   requestExit: (path?: string) => void;
   requestParentAccess: () => void;
+  /** Switch/deselect learner; PIN-gated once a learner is active. */
+  requestKidSwitch: (id: string | null, name?: string) => void;
+  /** Parent function; PIN-gated once a learner is active. Runs onAuthorized after PIN. */
+  requestAddLearner: (onAuthorized: () => void) => void;
   isKidsPath: boolean;
   /** True after the parent PIN gate (or verified admin role) opened the parent page. */
   authorizedParent: boolean;
@@ -96,6 +103,28 @@ export const KidsModeProvider = ({ children }: { children: React.ReactNode }) =>
     openGate({ path: KIDS_PARENT_PATH, kind: "parent" });
   }, [authorizedParentPage, isAdmin, navigate, openGate, user]);
 
+  const requestKidSwitch = useCallback(
+    (id: string | null, name?: string) => {
+      if (!requiresParentPin({ action: "switch-profile", activeKidId, targetKidId: id, isAdmin, signedIn: Boolean(user) })) {
+        setActiveKidId(id);
+        return;
+      }
+      openGate({ path: "/kids", kind: "switch", targetKidId: id, targetKidName: name });
+    },
+    [activeKidId, isAdmin, openGate, setActiveKidId, user],
+  );
+
+  const requestAddLearner = useCallback(
+    (onAuthorized: () => void) => {
+      if (!requiresParentPin({ action: "add-learner", activeKidId, isAdmin, signedIn: Boolean(user) })) {
+        onAuthorized();
+        return;
+      }
+      openGate({ path: "/kids", kind: "add", onAuthorized });
+    },
+    [activeKidId, isAdmin, openGate, user],
+  );
+
   // When a gate opens, find out whether a PIN exists. Without one the
   // parent sets it here first, so nobody can be trapped by the gate.
   useEffect(() => {
@@ -149,6 +178,16 @@ export const KidsModeProvider = ({ children }: { children: React.ReactNode }) =>
       setPin("");
       setConfirmPin("");
       setGateError(null);
+      if (target.kind === "switch") {
+        // Single-use unlock: the new learner becomes active and the
+        // lock immediately re-engages for any further switch/exit.
+        setActiveKidId(target.targetKidId ?? null);
+        return;
+      }
+      if (target.kind === "add") {
+        target.onAuthorized?.();
+        return;
+      }
       if (target.kind === "parent") {
         setAuthorizedParentPage(true);
         navigate(target.path, { replace: true });
@@ -160,14 +199,14 @@ export const KidsModeProvider = ({ children }: { children: React.ReactNode }) =>
       setAuthorizedParentPage(false);
       navigate(target.path, { replace: true });
     },
-    [navigate],
+    [navigate, setActiveKidId],
   );
 
   const cancelGate = useCallback(() => {
-    // Only the parent-access gate can be cancelled (stay in Kids
-    // Center). The exit gate has no cancel: leaving always needs the
+    // Switch/add/parent gates can be cancelled (stay as the active
+    // learner). The exit gate has no cancel: leaving always needs the
     // parent PIN (or a verified admin account).
-    if (gateTarget?.kind !== "parent") return;
+    if (gateTarget?.kind === "exit") return;
     setGateTarget(null);
     setPin("");
     setConfirmPin("");
@@ -215,10 +254,12 @@ export const KidsModeProvider = ({ children }: { children: React.ReactNode }) =>
       setActiveKidId,
       requestExit,
       requestParentAccess,
+      requestKidSwitch,
+      requestAddLearner,
       isKidsPath,
       authorizedParent: authorizedParentPage || isAdmin,
     }),
-    [activeKidId, authorizedParentPage, isAdmin, isKidsPath, requestExit, requestParentAccess, setActiveKidId],
+    [activeKidId, authorizedParentPage, isAdmin, isKidsPath, requestAddLearner, requestExit, requestKidSwitch, requestParentAccess, setActiveKidId],
   );
 
   const settingUpPin = pinExists === false;
@@ -235,7 +276,7 @@ export const KidsModeProvider = ({ children }: { children: React.ReactNode }) =>
         <DialogContent
           className="[&>button]:hidden"
           onEscapeKeyDown={(event) => {
-            if (gateTarget?.kind !== "parent") event.preventDefault();
+            if (gateTarget?.kind === "exit") event.preventDefault();
           }}
           onPointerDownOutside={(event) => event.preventDefault()}
           aria-describedby="kids-gate-description"
@@ -246,14 +287,22 @@ export const KidsModeProvider = ({ children }: { children: React.ReactNode }) =>
                 ? "Set a parent PIN"
                 : gateTarget?.kind === "parent"
                   ? "Parent check"
-                  : "Adult area"}
+                  : gateTarget?.kind === "switch"
+                    ? "Ask a parent"
+                    : gateTarget?.kind === "add"
+                      ? "Ask a parent"
+                      : "Adult area"}
             </DialogTitle>
             <DialogDescription id="kids-gate-description">
               {settingUpPin
                 ? "Choose a 4–6 digit PIN. You will use it to leave the Kids Learning Center and to open the parent page. It is stored only as a secure hash on the server."
                 : gateTarget?.kind === "parent"
-                  ? "Enter the parent PIN to view learning progress."
-                  : "Enter the parent PIN to leave the Kids Learning Center."}
+                  ? "Ask a parent to enter the PIN to view learning progress."
+                  : gateTarget?.kind === "switch"
+                    ? `Ask a parent to enter the PIN to switch learner${gateTarget.targetKidName ? ` to ${gateTarget.targetKidName}` : ""}. Learners cannot switch profiles on their own.`
+                    : gateTarget?.kind === "add"
+                      ? "Ask a parent to enter the PIN to add or manage learner profiles."
+                      : "Ask a parent to enter the PIN to leave the Kids Learning Center."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -301,7 +350,7 @@ export const KidsModeProvider = ({ children }: { children: React.ReactNode }) =>
             )}
           </div>
           <DialogFooter className="gap-2 sm:gap-2">
-            {gateTarget?.kind === "parent" && (
+            {gateTarget?.kind !== "exit" && (
               <Button type="button" variant="outline" className="min-h-11" onClick={cancelGate}>
                 Stay in Kids Center
               </Button>

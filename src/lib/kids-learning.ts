@@ -280,3 +280,30 @@ export const friendlyKidsError = (error: unknown, fallback: string): string => {
 };
 
 export const isValidParentPin = (pin: string): boolean => /^\d{4,6}$/.test(pin);
+
+/* ---------------- Parent PIN gate policy ---------------- */
+
+export type KidsGateAction = "switch-profile" | "add-learner" | "parent" | "exit";
+
+/**
+ * Once a learner profile is active, a child must not be able to switch
+ * profiles, add/manage learners, open the parent page, or exit without
+ * the parent PIN. The only ungated selection is the FIRST one (no
+ * learner active yet — the parent choosing who learns) and re-tapping
+ * the already-active profile. Verified admins bypass, as before.
+ */
+export const requiresParentPin = (input: {
+  action: KidsGateAction;
+  activeKidId: string | null;
+  targetKidId?: string | null;
+  isAdmin?: boolean;
+  signedIn?: boolean;
+}): boolean => {
+  if (input.isAdmin || input.signedIn === false) return false;
+  if (input.action === "switch-profile") {
+    if (!input.activeKidId) return false;
+    return input.targetKidId !== input.activeKidId;
+  }
+  if (input.action === "add-learner") return Boolean(input.activeKidId);
+  return true; // parent page + exit are always gated
+};

@@ -49,7 +49,7 @@ const STATUS_UI: Record<ModuleStatus, { label: string; classes: string }> = {
 
 export const KidsHub = () => {
   const { user, loading: authLoading } = useAuth();
-  const { activeKidId, setActiveKidId } = useKidsMode();
+  const { activeKidId, setActiveKidId, requestKidSwitch, requestAddLearner } = useKidsMode();
   const [kids, setKids] = useState<KidProfile[]>([]);
   const [modules, setModules] = useState<LearningModule[]>([]);
   const [progress, setProgress] = useState<KidProgress[]>([]);
@@ -149,8 +149,7 @@ export const KidsHub = () => {
             Parent: set your exit PIN first
           </h2>
           <p className="mb-5 mt-2 max-w-2xl text-slate-600">
-            The PIN keeps children inside the Kids Learning Center: it is needed to exit and to open
-            the parent page. Set it now, before your child starts learning.
+            The PIN keeps children inside the Kids Learning Center: once a learner is added it is needed to switch profiles, add a learner, exit, and open the parent page. Set it now, before your child starts learning.
           </p>
           <div className="max-w-md">
             <ParentPinForm hasPin={false} onDone={() => setPinSet(true)} />
@@ -167,13 +166,20 @@ export const KidsHub = () => {
             type="button"
             variant="outline"
             className="min-h-11 rounded-full border-2 border-sky-300 font-bold text-sky-800"
-            onClick={() => setShowCreate((v) => !v)}
+            onClick={() => (showCreate ? setShowCreate(false) : requestAddLearner(() => setShowCreate(true)))}
             aria-expanded={showCreate}
           >
-            <Plus className="mr-2 h-5 w-5" aria-hidden="true" />
+            {activeKidId ? <Lock className="mr-2 h-5 w-5" aria-hidden="true" /> : <Plus className="mr-2 h-5 w-5" aria-hidden="true" />}
             Add a learner
           </Button>
         </div>
+
+        {activeKidId && kids.length > 0 && (
+          <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-slate-500">
+            <Lock className="h-4 w-4" aria-hidden="true" />
+            Switching profiles, adding a learner, and exiting need the parent PIN.
+          </p>
+        )}
 
         {kids.length === 0 && !showCreate && (
           <p className="mt-4 rounded-3xl bg-white p-6 text-slate-600">
@@ -191,7 +197,7 @@ export const KidsHub = () => {
                   <button
                     type="button"
                     aria-pressed={selected}
-                    onClick={() => setActiveKidId(kid.id)}
+                    onClick={() => requestKidSwitch(kid.id, kid.display_name)}
                     className={`flex min-h-16 items-center gap-3 rounded-3xl px-4 py-3 text-left transition motion-reduce:transition-none ${
                       selected
                         ? "bg-sky-600 text-white shadow-md ring-4 ring-sky-300"
@@ -206,6 +212,9 @@ export const KidsHub = () => {
                       </span>
                     </span>
                     <Stars count={kidMastered} label={`${kid.display_name} has mastered ${kidMastered} lessons`} />
+                    {!selected && activeKidId && (
+                      <Lock className="h-5 w-5 text-slate-400" aria-label="Parent PIN needed to switch" />
+                    )}
                   </button>
                 </li>
               );

@@ -16,6 +16,22 @@ const json = (body: unknown, status = 200) =>
 
 const busy = () => json({ error: "Server Currently Busy", code: "server_busy" }, 503)
 
+// Upstream calls are non-streaming so provider errors (overload, quota)
+// are detected before anything reaches the client and the fallback
+// chain can continue. The reply is re-streamed in the SSE shape the
+// chat client already parses.
+const sseTextResponse = (text: string) => {
+  const payload = JSON.stringify({ choices: [{ delta: { content: text } }] })
+  return new Response(`data: ${payload}\n\ndata: [DONE]\n\n`, {
+    headers: {
+      ...corsHeaders,
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  })
+}
+
 const readJsonBody = async (req: Request, maxBytes: number) => {
   if (!req.body) throw new Error("Request body is required.")
   const reader = req.body.getReader()
@@ -40,6 +56,18 @@ const readJsonBody = async (req: Request, maxBytes: number) => {
   return JSON.parse(new TextDecoder().decode(bytes))
 }
 const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds))
+
+// Timeout applies to getting response headers only; once streaming
+// starts the timer is cleared so a long reply is never cut mid-stream.
+const fetchWithHeaderTimeout = async (url: string, init: RequestInit, ms = 25_000) => {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), ms)
+  try {
+    return await fetch(url, { ...init, signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+  }
+}
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
 const MAX_ATTACHMENT_COUNT = 3
 const MAX_MESSAGES = 20
@@ -468,19 +496,22 @@ serve(async (req) => {
     }
 
     const configuredProvider = await getIntegrationSetting(admin, "ai_provider")
-    const provider = configuredProvider === "openai" ? "openai" : "gemini"
+    const primaryProvider = configuredProvider === "openai" ? "openai" : "gemini"
+    // Fallback chain: primary provider -> other provider (if its key is
+    // configured). Gemini also walks its model list on 400/404 AND on
+    // 429/5xx (e.g. 503 "model experiencing high demand", the failure
+    // that broke the coach) instead of retrying the same overloaded model.
 
-    let upstream: Response
-    if (provider === "gemini") {
+    const tryGemini = async (mode: "configured" | "all" = "all"): Promise<Response | null> => {
       const apiKey = await getIntegrationSetting(admin, "gemini_api_key")
+      if (!apiKey) return null
       const configuredModel = await getIntegrationSetting(admin, "gemini_model")
       const model = configuredModel && /^[a-zA-Z0-9._:-]{1,100}$/.test(configuredModel)
         ? configuredModel
         : DEFAULT_GEMINI_MODEL
-      if (!apiKey) return busy()
       const contents = await geminiContents(messages)
-      const callGemini = (candidateModel: string) => fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:streamGenerateContent?alt=sse`,
+      const callGemini = (candidateModel: string) => fetchWithHeaderTimeout(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent`,
         {
           method: "POST",
           headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
@@ -495,63 +526,116 @@ serve(async (req) => {
           }),
         },
       )
-      let activeModel = model
-      upstream = await callGemini(activeModel)
-      for (const fallbackModel of GEMINI_MODEL_FALLBACKS) {
-        if (upstream.status !== 400 && upstream.status !== 404) break
-        if (fallbackModel === activeModel) continue
-        const detail = await upstream.text().catch(() => "")
-        console.warn("career-coach Gemini model unavailable:", activeModel, upstream.status, detail.slice(0, 300))
-        activeModel = fallbackModel
-        upstream = await callGemini(activeModel)
+      const models = mode === "configured" ? [model] : [...new Set([model, ...GEMINI_MODEL_FALLBACKS])]
+      for (const candidate of models) {
+        let res: Response
+        try {
+          res = await callGemini(candidate)
+        } catch (error) {
+          console.warn("career-coach Gemini timeout/error:", candidate, error instanceof Error ? error.message : String(error))
+          continue
+        }
+        const detail = await res.text().catch(() => "")
+        if (res.ok) {
+          try {
+            const data = JSON.parse(detail)
+            const text = (data.candidates?.[0]?.content?.parts ?? [])
+              .map((part: { text?: string }) => part.text || "").join("")
+            if (text.trim()) return sseTextResponse(text)
+            console.warn("career-coach Gemini empty reply:", candidate)
+          } catch {
+            console.warn("career-coach Gemini unparseable reply:", candidate)
+          }
+          continue
+        }
+        console.warn("career-coach Gemini unavailable:", candidate, res.status, detail.slice(0, 300))
+        if (![400, 404, 429].includes(res.status) && res.status < 500) return null
       }
-      if (upstream.status === 429 || upstream.status >= 500) {
-        await upstream.body?.cancel()
-        await wait(900)
-        upstream = await callGemini(activeModel)
-      }
-    } else {
+      return null
+    }
+
+    const tryOpenAI = async (): Promise<Response | null> => {
       const apiKey = await getIntegrationSetting(admin, "openai_api_key")
+      if (!apiKey) return null
       const configuredModel = await getIntegrationSetting(admin, "openai_model")
       const model = configuredModel && /^[a-zA-Z0-9._:-]{1,100}$/.test(configuredModel)
         ? configuredModel
         : "gpt-4o-mini"
-      if (!apiKey) return busy()
       const input = await openAIInput(messages)
-      const callOpenAI = () => fetch("https://api.openai.com/v1/responses", {
+      const callOpenAI = () => fetchWithHeaderTimeout("https://api.openai.com/v1/responses", {
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
         body: JSON.stringify({
           model,
           instructions: SYSTEM_PROMPT,
           input,
-          stream: true,
+          stream: false,
           max_output_tokens: 1200,
         }),
       })
-      upstream = await callOpenAI()
-      if (upstream.status === 429 || upstream.status >= 500) {
-        await upstream.body?.cancel()
-        await wait(900)
-        upstream = await callOpenAI()
+      let res: Response
+      try {
+        res = await callOpenAI()
+        if (res.status === 429 || res.status >= 500) {
+          await res.body?.cancel()
+          await wait(900)
+          res = await callOpenAI()
+        }
+      } catch (error) {
+        console.warn("career-coach OpenAI timeout/error:", error instanceof Error ? error.message : String(error))
+        return null
       }
+      const detail = await res.text().catch(() => "")
+      if (res.ok) {
+        try {
+          const data = JSON.parse(detail)
+          const text = typeof data.output_text === "string" && data.output_text.trim()
+            ? data.output_text
+            : (data.output ?? []).flatMap((item: { content?: Array<{ text?: string }> }) => item.content ?? [])
+              .map((part: { text?: string }) => part.text || "").join("")
+          if (text.trim()) return sseTextResponse(text)
+          console.warn("career-coach OpenAI empty reply:", model, detail.slice(0, 300))
+        } catch {
+          console.warn("career-coach OpenAI unparseable reply:", model)
+        }
+        return null
+      }
+      console.warn("career-coach OpenAI unavailable:", model, res.status, detail.slice(0, 300))
+      return null
     }
 
-    if (!upstream.ok || !upstream.body) {
-      const detail = await upstream.text().catch(() => "")
-      console.error("career-coach provider error:", provider, upstream.status, detail.slice(0, 500))
-      return busy()
+    // Attempt order keeps latency sane when a provider is overloaded:
+    // primary provider first, then the other provider, then any
+    // remaining Gemini models, then canned guidance below.
+    let upstream: Response | null = null
+    if (primaryProvider === "gemini") {
+      upstream = await tryGemini("configured")
+      if (!upstream) upstream = await tryOpenAI()
+      if (!upstream) upstream = await tryGemini()
+    } else {
+      upstream = await tryOpenAI()
+      if (!upstream) upstream = await tryGemini()
     }
 
-    return new Response(upstream.body, {
-      headers: {
-        ...corsHeaders,
-        "Content-Type": "text/event-stream",
-        "Cache-Control": "no-cache, no-store",
-        Connection: "keep-alive",
-        "X-Content-Type-Options": "nosniff",
-      },
-    })
+    if (!upstream) {
+      // Last resort: a helpful canned reply streamed in the same SSE
+      // shape the client parses, never a dead "Server Currently Busy".
+      console.error("career-coach: all providers unavailable, serving fallback guidance")
+      const fallbackText = [
+        "I'm having trouble reaching my AI brain right now, but I can still point you the right way:",
+        "",
+        "- **Jobs:** browse reviewed listings in the Job Vault at /jobs and apply from your dashboard.",
+        "- **CV:** build or improve an ATS-friendly CV at /cv-builder — mirror the job advert's keywords and quantify your achievements.",
+        "- **Skills:** short employability lessons live in the Academy at /academy.",
+        "- **Interviews:** prepare a 60-second introduction, two achievement stories (situation, action, result), and questions to ask the employer.",
+        "",
+        "Please try your question again in a few minutes and I'll give you a full answer.",
+      ].join("\n")
+      return sseTextResponse(fallbackText)
+    }
+
+
+    return upstream
   } catch (error) {
     console.error("career-coach error:", error instanceof Error ? error.message : String(error))
     return busy()

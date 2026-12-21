@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, Outlet } from "react-router-dom";
-import { GraduationCap, Home, LogOut, ShieldCheck } from "lucide-react";
+import { GraduationCap, Home, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useKidsMode } from "@/contexts/KidsModeContext";
@@ -81,7 +81,7 @@ export const KidsLayout = ({ children }: { children?: ReactNode }) => {
               className="min-h-11 rounded-full border-2 border-sky-300 font-bold text-sky-800"
               onClick={requestParentAccess}
             >
-              <ShieldCheck className="mr-2 h-5 w-5" aria-hidden="true" />
+              <Lock className="mr-2 h-5 w-5" aria-hidden="true" />
               Parent
             </Button>
             <Button
@@ -89,7 +89,7 @@ export const KidsLayout = ({ children }: { children?: ReactNode }) => {
               className="min-h-11 rounded-full bg-rose-500 font-bold text-white hover:bg-rose-600"
               onClick={() => requestExit("/")}
             >
-              <LogOut className="mr-2 h-5 w-5" aria-hidden="true" />
+              <Lock className="mr-2 h-5 w-5" aria-hidden="true" />
               Exit
             </Button>
           </div>

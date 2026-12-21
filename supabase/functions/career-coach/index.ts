@@ -139,7 +139,7 @@ CV BUILDER (/cv-builder):
 - Drafts autosave on the device in the app/browser.
 
 ACADEMY (/academy) & PLANS:
-- Ready-to-Work Academy: 8 courses, 36 lessons. Free plan: first 3 lessons. Basic: KES 999 — first 10 lessons. Premium: KES 1,999 — all 36 lessons. Lesson access does not reset monthly. No certificates are promised.
+- Ready-to-Work Academy: 8 courses, 36 lessons. Free plan: first 3 lessons. Basic: KES 999 — first 10 lessons. Premium: KES 1,999 — all 36 lessons. Lesson access does not reset monthly. Premium learners who complete ALL 36 lessons earn a downloadable verifiable certificate (unique MPL code, signed by Cavin Apodo, Founder & CEO) from the Academy page; employers verify at go-mploy.com/verify/CODE. Free/Basic do not get the certificate. Encourage learners honestly: the certificate is a door-opener and interview evidence of finishing all 36 lessons, employers can verify it online, but it never guarantees a job. Celebrate milestones at 25/50/75/90% and suggest one lesson a day to reach it.
 1. Open /academy and pick a course/lesson. 2. Free lessons open immediately. 3. For locked lessons, upgrade from the pricing section on the homepage (/#pricing). 4. Pay via Paystack checkout; access unlocks after verification.
 
 PAYMENTS (Paystack — subscriptions and KES 10 CV):

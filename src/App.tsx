@@ -23,6 +23,7 @@ const CVBuilder = lazy(() => import("./pages/CVBuilder"));
 const Academy = lazy(() => import("./pages/Academy"));
 const AcademyCourse = lazy(() => import("./pages/AcademyCourse"));
 const AcademyLesson = lazy(() => import("./pages/AcademyLesson"));
+const VerifyCertificate = lazy(() => import("./pages/VerifyCertificate"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Auth = lazy(() => import("./pages/Auth"));
 const EmployerPortal = lazy(() => import("./pages/EmployerPortal"));
@@ -149,6 +150,7 @@ const App = () => (
               <Route path="/academy" element={<Academy />} />
               <Route path="/academy/:courseId" element={<AcademyCourse />} />
               <Route path="/academy/:courseId/:lessonId" element={<AcademyLesson />} />
+              <Route path="/verify/:code" element={<VerifyCertificate />} />
               <Route path="/dashboard" element={
                 <ProtectedRoute requiredRole="job_seeker"><Dashboard /></ProtectedRoute>
               } />

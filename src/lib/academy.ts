@@ -3,7 +3,7 @@
  * available on M-Ploy today (8 courses, 36 lessons). Counts shown in the
  * UI are computed from this data, not marketing numbers. Content is
  * original, written for Kenyan job seekers and early-career professionals;
- * there are no certificates, accreditations or outcome statistics claimed.
+ * a verifiable certificate is awarded only to Premium learners completing all 36 lessons; no accreditations or outcome statistics are claimed.
  *
  * Plan gating: lessons unlock in catalogue order up to the plan's lesson
  * allowance (see SUBSCRIPTION_TIERS in ./subscription — Free 3, Basic 10,

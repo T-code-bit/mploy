@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import UpgradeBanner from "@/components/UpgradeBanner";
 import { ContinueCard, CourseProgressBar, PlanAllowance } from "@/components/academy/AcademyBits";
+import CertificateCard from "@/components/academy/CertificateCard";
 import academyImg from "@/assets/academy-learning.jpg";
 import usePageTitle from "@/hooks/usePageTitle";
 import useAcademyProgress from "@/hooks/useAcademyProgress";
@@ -121,6 +122,7 @@ const Academy = () => {
           )}
 
           <PlanAllowance currentTier={subscriptionTier} />
+          <div className="mt-6"><CertificateCard completedCount={completed.length} /></div>
 
           <div className="flex flex-col sm:flex-row gap-3 mb-6">
             <div className="relative flex-1">
@@ -236,7 +238,7 @@ const Academy = () => {
 
           <p className="mt-10 text-xs text-muted-foreground">
             Lesson progress and your place in a course are saved on this device only. The Academy
-            does not award certificates — it builds practical employability skills you can evidence
+            awards a verifiable certificate to Premium learners who complete all 36 lessons — and builds practical employability skills you can evidence
             in applications and interviews.
           </p>
         </div>

@@ -26,7 +26,7 @@ const sections = [
   },
   {
     title: "6. Academy & Courses",
-    content: `Academy courses are provided for educational purposes. Course content is owned by M-Ploy or its content partners. TrustBadges earned are non-transferable and may be revoked if obtained through fraudulent means.\n\nWe reserve the right to update, modify, or remove course content at any time.`,
+    content: `Academy courses are provided for educational purposes. Course content is owned by M-Ploy or its content partners. TrustBadges earned are non-transferable and may be revoked if obtained through fraudulent means.\n\nAcademy certificate: Premium subscribers who complete all 36 Academy lessons may claim a downloadable certificate with a unique verification code, approved and electronically signed by the Founder & CEO. Certificates are non-transferable, verifiable at go-mploy.com/verify, and may be revoked if obtained fraudulently. The certificate evidences course completion on M-Ploy; it is not a government or accredited academic qualification.\n\nWe reserve the right to update, modify, or remove course content at any time.`,
   },
   {
     title: "7. Payments & Subscriptions",

@@ -275,7 +275,7 @@ const AcademyCourse = () => {
           </ol>
           <p className="mt-4 text-sm text-muted-foreground">
             Work through these as you read — the exercises are where the course turns into evidence
-            you can use in applications and interviews. The Academy does not award certificates.
+            you can use in applications and interviews. Premium learners who complete all 36 Academy lessons earn a downloadable, verifiable certificate signed by the Founder & CEO.
           </p>
         </Section>
 

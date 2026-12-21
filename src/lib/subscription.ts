@@ -56,6 +56,7 @@ export const SUBSCRIPTION_TIERS = {
       "Everything in Basic",
       "ATS score reports",
       "All Academy lessons (36, across 8 courses)",
+      "Verifiable Academy certificate on completing all 36 lessons",
       "Priority support",
       "CV review & feedback (coming soon)",
       "Mock interview practice (coming soon)",

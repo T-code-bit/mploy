@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Menu, X, LogOut, ChevronDown, Home, Briefcase, FileText, GraduationCap, LayoutDashboard, Building2, Info, Shield, Scale, Cookie, Sparkles, Store } from "lucide-react";
+import { Menu, X, LogOut, ChevronDown, Home, Briefcase, FileText, GraduationCap, LayoutDashboard, Building2, Info, Shield, Scale, Cookie, Sparkles, Store, CalendarDays } from "lucide-react";
 import mployLogo from "@/assets/mploy-logo.png";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
@@ -27,6 +27,7 @@ const Navbar = () => {
     { label: "Academy", href: "/academy", icon: GraduationCap },
     { label: "Kids Hub", href: "/kids", icon: Sparkles },
     { label: "Marketplace", href: "/shop", icon: Store },
+    { label: "Events", href: "/events", icon: CalendarDays },
     ...(user && userRole !== "admin" ? [{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard }] : []),
     ...(userRole === "employer" ? [{ label: "Employer Portal", href: "/employer", icon: Building2 }] : []),
     ...(userRole === "admin" ? [{ label: "Admin Console", href: "/admin", icon: Shield }] : []),

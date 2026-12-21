@@ -32,6 +32,7 @@ M-Ploy helps job seekers find reviewed job listings, build ATS-friendly CVs, tra
 - **M-Ploy Kids** — age-tiered learning and quizzes under a parent/guardian account.
 - **Marketplace** — shop from approved sellers; sellers register and manage listings from their dashboard.
 - **Reviews** — community stories read by our team before publishing.
+- **Events** — upcoming summits, workshops, career fairs and webinars at `/events` (detail pages at `/events/:slug`), managed from the Admin Console → Events tab. Past events stay listed for the record.
 
 ### Authentication
 
@@ -72,6 +73,23 @@ PLAYWRIGHT_BASE_URL=https://www.go-mploy.com bunx playwright test   # against a 
 ```
 
 CI (`.github/workflows/ci.yml`) runs install, lint, typecheck, unit tests and build on every push to `main` and on pull requests.
+
+### Sitemap (Google visibility)
+
+`public/sitemap.xml` lists every public route so search engines can find
+new pages. Whenever a public route is added or removed in `src/App.tsx`,
+update the `ROUTES` list in `scripts/generate-sitemap.mjs` and regenerate:
+
+```bash
+node scripts/generate-sitemap.mjs            # lastmod = today (Africa/Nairobi)
+node scripts/generate-sitemap.mjs 2026-12-21 # or pin a date
+```
+
+Commit the regenerated `public/sitemap.xml`. Protected routes are excluded
+(and disallowed in `public/robots.txt`). Dynamic detail pages such as
+`/events/:slug` are not listed individually — the sitemap lists `/events`,
+and detail pages are discoverable via internal links plus their schema.org
+Event JSON-LD. (Future: generate event URLs at build time from Supabase.)
 
 ---
 

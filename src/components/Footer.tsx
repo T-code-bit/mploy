@@ -96,6 +96,7 @@ const Footer = () => {
                 { label: "Academy", href: "/academy" },
                 { label: "Kids Hub", href: "/kids" },
                 { label: "Marketplace", href: "/shop" },
+                { label: "Events", href: "/events" },
                 { label: "Dashboard", href: "/dashboard" },
               ].map((link) => (
                 <Link key={link.href} to={link.href} className="text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1 group">
@@ -159,7 +160,7 @@ const Footer = () => {
           </div>
         </div>
 
-        <div className="mt-12 pt-8 border-t border-border">
+        <div id="newsletter" className="mt-12 scroll-mt-24 pt-8 border-t border-border">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
             <div>
               <h4 className="font-display font-semibold text-foreground mb-1">Stay Updated</h4>

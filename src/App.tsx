@@ -39,6 +39,8 @@ const KidsParent = lazy(() => import("@/pages/kids/KidsParent"));
 const Shop = lazy(() => import("./pages/Shop"));
 const SellerRegister = lazy(() => import("./pages/SellerRegister"));
 const SellerDashboard = lazy(() => import("./pages/SellerDashboard"));
+const Events = lazy(() => import("./pages/Events"));
+const EventDetail = lazy(() => import("./pages/EventDetail"));
 
 const queryClient = new QueryClient();
 
@@ -134,6 +136,8 @@ const App = () => (
                 <Route path="quiz/:id" element={<KidsQuiz />} />
                 <Route path="parent" element={<KidsParent />} />
               </Route>
+              <Route path="/events" element={<Events />} />
+              <Route path="/events/:slug" element={<EventDetail />} />
               <Route path="/shop" element={<Shop />} />
               <Route path="/seller/register" element={<SellerRegister />} />
               <Route path="/seller/dashboard" element={

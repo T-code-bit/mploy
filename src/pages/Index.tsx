@@ -18,10 +18,13 @@ import usePageTitle from "@/hooks/usePageTitle";
 import useBirthdayCelebration from "@/hooks/useBirthdayCelebration";
 import BirthdayCelebration from "@/components/BirthdayCelebration";
 import SwipeHero from "@/components/SwipeHero";
+import { isAppMode } from "@/lib/app-shell";
+import AppHome from "@/pages/app/AppHome";
 
 const Index = () => {
   usePageTitle("", { description: "M-Ploy is a Kenyan career platform: job listings reviewed before publishing, an ATS CV builder, application tracking, employer tools, the Ready-to-Work Academy, M-Ploy Kids and a marketplace.", path: "/" });
   const birthdayActive = useBirthdayCelebration();
+  if (isAppMode()) return <AppHome />;
   return (
   <div className="min-h-screen">
     <Navbar />

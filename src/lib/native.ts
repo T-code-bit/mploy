@@ -22,7 +22,10 @@ export const initNativeShell = (): void => {
   window.setTimeout(() => void SplashScreen.hide().catch(() => undefined), 600);
 
   void App.addListener("backButton", ({ canGoBack }) => {
-    if (canGoBack || window.history.length > 1) {
+    if (window.history.state?.mployCoach) {
+      // Coach sheet is open: back closes it, never exits the app.
+      window.dispatchEvent(new Event("mploy:close-coach"));
+    } else if (canGoBack || window.history.length > 1) {
       window.history.back();
     } else {
       void App.exitApp();

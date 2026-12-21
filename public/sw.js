@@ -8,7 +8,7 @@
  * - API/auth/payment traffic (Supabase, Paystack, Google): network-only,
  *   never cached. POSTs are never intercepted.
  */
-const VERSION = "mploy-v2";
+const VERSION = "mploy-v3";
 const SHELL_CACHE = `${VERSION}-shell`;
 const STATIC_CACHE = `${VERSION}-static`;
 const SHELL_URLS = ["/", "/offline.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];

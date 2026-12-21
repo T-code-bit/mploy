@@ -430,6 +430,26 @@ const CVBuilder = () => {
     educations, certifications, languages, skills, hobbies, references, selectedTemplate,
   });
 
+  // Draft persistence: autosave on-device, restore on relaunch.
+  const draftRestoredRef = useRef(false);
+  useEffect(() => {
+    if (draftRestoredRef.current) return;
+    draftRestoredRef.current = true;
+    try {
+      const raw = localStorage.getItem("mploy-state-cv-draft");
+      if (raw) { const d = JSON.parse(raw); if (d && (d.fullName || d.summary)) restoreDraft(d); }
+    } catch { /* ignore */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!draftRestoredRef.current) return;
+    const t = setTimeout(() => {
+      try { localStorage.setItem("mploy-state-cv-draft", JSON.stringify(saveDraft())); } catch { /* ignore */ }
+    }, 600);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fullName, email, phone, location, linkedinUrl, portfolioUrl, summary, experiences, educations, certifications, languages, skills, hobbies, references, selectedTemplate]);
+
   const restoreDraft = (draft: ReturnType<typeof saveDraft>) => {
     setFullName(draft.fullName); setEmail(draft.email); setPhone(draft.phone); setLocation(draft.location);
     setLinkedinUrl(draft.linkedinUrl); setPortfolioUrl(draft.portfolioUrl); setSummary(draft.summary);

@@ -6,6 +6,7 @@ import aboutTeamImg from "@/assets/about-team.jpg";
 import teamCavin from "@/assets/team-cavin.jpg";
 import teamPhinnaline from "@/assets/team-phinnaline.jpg";
 import teamBrian from "@/assets/team-brian.jpg";
+import ContactDevelopers from "@/components/app/ContactDevelopers";
 import usePageTitle from "@/hooks/usePageTitle";
 
 const values = [
@@ -149,6 +150,8 @@ const About = () => {
             ))}
           </div>
         </div>
+
+        <div className="max-w-2xl mx-auto mb-20"><ContactDevelopers /></div>
 
         {/* Stats */}
         <div className="bg-hero rounded-3xl p-10 max-w-4xl mx-auto">

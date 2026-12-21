@@ -55,10 +55,12 @@ const CareerCoachChatbot = lazy(() => import("@/components/CareerCoachChatbot"))
 const DeferredChatbot = () => {
   const [ready, setReady] = useState(false);
   useEffect(() => {
+    const wake = () => { (window as any).__mployCoachPending = true; setReady(true); };
+    window.addEventListener("mploy:open-coach", wake);
     const ric = (window as any).requestIdleCallback as ((cb: () => void, o?: object) => number) | undefined;
-    if (ric) { const id = ric(() => setReady(true), { timeout: 4000 }); return () => (window as any).cancelIdleCallback?.(id); }
+    if (ric) { const id = ric(() => setReady(true), { timeout: 4000 }); return () => { window.removeEventListener("mploy:open-coach", wake); (window as any).cancelIdleCallback?.(id); }; }
     const t = window.setTimeout(() => setReady(true), 2500);
-    return () => window.clearTimeout(t);
+    return () => { window.removeEventListener("mploy:open-coach", wake); window.clearTimeout(t); };
   }, []);
   return ready ? <Suspense fallback={null}><CareerCoachChatbot /></Suspense> : null;
 };

@@ -4,11 +4,11 @@ M-Ploy ships as:
 
 1. **Android APK** (Capacitor shell around the built web app, bundled assets)
    - Package ID: `com.mploy.app`, app name **M-Ploy App**
-   - Version 1.1.0 (versionCode 2), minSdk 24 (Android 7.0+), targetSdk 35
+   - Version 1.2.0 (versionCode 4), minSdk 24 (Android 7.0+), targetSdk 35
    - Permissions: `INTERNET` + `POST_NOTIFICATIONS` (opt-in reminders). No cleartext traffic, `allowBackup=false`.
    - Download: https://www.go-mploy.com/download/mploy.apk
      (Vercel rewrite → Supabase Storage bucket `app-downloads`, file
-     `mploy-1.1.0.apk`; release metadata incl. SHA-256 in `release.json`
+     `mploy-1.2.0.apk`; release metadata incl. SHA-256 in `release.json`
      in the same bucket, shown on https://www.go-mploy.com/download)
    - App links: `https://www.go-mploy.com/...` opens in the app, verified
      via `public/.well-known/assetlinks.json`.
@@ -62,7 +62,7 @@ listing, privacy policy URL (already live) and an AAB build
 app needs a Mac + Apple Developer account; until then iOS users install
 the PWA via Safari → Share → Add to Home Screen (documented on /download).
 
-## App shell (v1.1.0)
+## App shell (v1.1.0+)
 
 Installed app (APK + standalone PWA) gets native chrome the website does
 not: top app bar (logo, refresh, notification bell with unread badge,
@@ -81,3 +81,9 @@ Notifications: opt-in local reminders via Capacitor LocalNotifications
 Remote push is scaffolded (`@capacitor/push-notifications`) but NOT live:
 it needs a Firebase project — `google-services.json` in `android/app/`
 plus a server sender. Settings states this honestly.
+
+## v1.2.0
+
+App home (greeting, quick actions, featured Kids + Marketplace, latest jobs/events), Kids/Marketplace first-class in More, Kids exit returns to app More, seller dashboard entry, and Contact the developers card (Brian Olela, CTO — call/WhatsApp +254 793 264 418, info@go-mploy.com, Mon–Fri 8–5 EAT) in Home/More/Settings/About. Includes the v1.1.1 Coach close fix.
+
+State persistence: theme, notification prefs, last route (never auth/admin/kids), scroll positions, jobs/shop filters, Coach history (50 msgs, text only), CV draft autosave, Academy progress, notification read state — all on-device localStorage surviving app kill; account/kids/listings data in Supabase re-fetched on launch. Kids active learner stays session-only by design (PIN gate on re-entry).

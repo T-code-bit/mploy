@@ -124,7 +124,7 @@ export const shouldRestoreScroll = (args: {
 export const getSessionStorage = (): KeyValueStorage | null => {
   try {
     if (typeof window === "undefined") return null;
-    return window.sessionStorage;
+    return window.localStorage;
   } catch {
     return null;
   }

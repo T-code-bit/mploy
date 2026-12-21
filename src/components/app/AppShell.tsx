@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Home, Briefcase, GraduationCap, Bot, LayoutGrid, Bell, WifiOff, Download, RefreshCw, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { isAppMode, fetchAppNotifications, loadReadIds, checkForUpdate } from "@/lib/app-shell";
+import { saveLastRoute, loadLastRoute } from "@/lib/app-state";
 import { hapticTap } from "@/lib/notifications";
 import { isNativeApp, APK_DOWNLOAD_URL } from "@/lib/app-download";
 import mployLogo from "@/assets/mploy-logo.png";
@@ -28,8 +29,23 @@ const AppShell = () => {
   const [updateVersion, setUpdateVersion] = useState<string | null>(null);
   const [swUpdate, setSwUpdate] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  const [coachOpen, setCoachOpen] = useState(false);
 
   const hidden = HIDDEN.some((h) => pathname === h || pathname.startsWith(`${h}/`));
+
+  // Restore exact place on relaunch (once per launch, from home only).
+  useEffect(() => {
+    if (!appMode) return;
+    try {
+      if (!sessionStorage.getItem("mploy-route-restored")) {
+        sessionStorage.setItem("mploy-route-restored", "1");
+        const last = loadLastRoute();
+        if (last && last !== "/" && window.location.pathname === "/") navigate(last, { replace: true });
+      }
+    } catch { /* ignore */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appMode]);
+  useEffect(() => { if (appMode) saveLastRoute(pathname); }, [appMode, pathname]);
 
   useEffect(() => {
     if (!appMode) return;
@@ -47,6 +63,10 @@ const AppShell = () => {
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
     const onSw = () => setSwUpdate(true);
+    const onCoachOpen = () => setCoachOpen(true);
+    const onCoachClosed = () => setCoachOpen(false);
+    window.addEventListener("mploy:coach-opened", onCoachOpen);
+    window.addEventListener("mploy:coach-closed", onCoachClosed);
     window.addEventListener("mploy:sw-update", onSw);
     if (isNativeApp()) {
       void checkForUpdate().then((u) => { if (u.available && u.release) setUpdateVersion(u.release.version); }).catch(() => undefined);
@@ -59,6 +79,8 @@ const AppShell = () => {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
       window.removeEventListener("mploy:sw-update", onSw);
+      window.removeEventListener("mploy:coach-opened", onCoachOpen);
+      window.removeEventListener("mploy:coach-closed", onCoachClosed);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [appMode]);
@@ -114,10 +136,10 @@ const AppShell = () => {
       <div aria-hidden className="h-[calc(3.5rem+env(safe-area-inset-top))]" />
 
       {/* Bottom tab bar */}
-      <nav aria-label="App" className="fixed bottom-0 inset-x-0 z-50 bg-background/95 backdrop-blur border-t border-border pb-[env(safe-area-inset-bottom)]">
+      <nav aria-label="App" className="fixed bottom-0 inset-x-0 z-[70] bg-background/95 backdrop-blur border-t border-border pb-[env(safe-area-inset-bottom)]">
         <div className="grid grid-cols-5 max-w-3xl mx-auto">
           {TABS.map((tab) => {
-            const active = tab.match(pathname);
+            const active = tab.href === "#coach" ? coachOpen : tab.match(pathname);
             const Icon = tab.icon;
             return (
               <button
@@ -127,7 +149,7 @@ const AppShell = () => {
                 className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${active ? "text-primary" : "text-muted-foreground"}`}
                 onClick={() => {
                   hapticTap();
-                  if (tab.href === "#coach") window.dispatchEvent(new Event("mploy:open-coach"));
+                  if (tab.href === "#coach") window.dispatchEvent(new Event(coachOpen ? "mploy:close-coach" : "mploy:open-coach"));
                   else navigate(tab.href);
                 }}
               >

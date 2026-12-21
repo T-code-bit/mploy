@@ -144,12 +144,16 @@ const Jobs = () => {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
-  const [activeFilter, setActiveFilter] = useState("All");
+  const [savedFilters] = useState(() => { try { return JSON.parse(localStorage.getItem("mploy-state-jobs-filters") ?? "{}"); } catch { return {}; } });
+  const [activeFilter, setActiveFilter] = useState(savedFilters.activeFilter ?? "All");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [categoryFilter, setCategoryFilter] = useState("All");
-  const [locationFilter, setLocationFilter] = useState("All");
-  const [typeFilter, setTypeFilter] = useState("All");
-  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState(savedFilters.categoryFilter ?? "All");
+  const [locationFilter, setLocationFilter] = useState(savedFilters.locationFilter ?? "All");
+  const [typeFilter, setTypeFilter] = useState(savedFilters.typeFilter ?? "All");
+  const [verifiedOnly, setVerifiedOnly] = useState(Boolean(savedFilters.verifiedOnly));
+  useEffect(() => {
+    try { localStorage.setItem("mploy-state-jobs-filters", JSON.stringify({ activeFilter, categoryFilter, locationFilter, typeFilter, verifiedOnly })); } catch { /* ignore */ }
+  }, [activeFilter, categoryFilter, locationFilter, typeFilter, verifiedOnly]);
 
   // Keep ?q= in sync so searches are shareable and the site SearchAction works.
   useEffect(() => {

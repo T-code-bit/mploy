@@ -102,14 +102,43 @@ const CareerCoachChatbot = () => {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [messages, setMessages] = useState<Msg[]>([
-    {
+  const [messages, setMessages] = useState<Msg[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("mploy-state-coach-history") ?? "[]") as Msg[];
+      if (Array.isArray(saved) && saved.length) return saved.slice(-50);
+    } catch { /* ignore */ }
+    return [{
       role: "assistant",
       content:
         "Hi, I'm **M-Ploy Coach**. I can help with M-Ploy, job applications, CVs, interviews, workplace skills, and career planning. What are you working on?",
-    },
-  ]);
+    }];
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("mploy-state-coach-history",
+        JSON.stringify(messages.slice(-50).map(({ role, content }) => ({ role, content }))));
+    } catch { /* ignore */ }
+  }, [messages]);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const suppressPopRef = useRef(false);
+  const dragStartYRef = useRef<number | null>(null);
+
+  const closeCoach = (fromPopState = false) => {
+    setOpen(false);
+    window.dispatchEvent(new Event("mploy:coach-closed"));
+    if (!fromPopState && window.history.state?.mployCoach) {
+      suppressPopRef.current = true;
+      window.history.back();
+    }
+  };
+
+  const openCoach = () => {
+    if (!window.history.state?.mployCoach) {
+      window.history.pushState({ ...(window.history.state ?? {}), mployCoach: true }, "");
+    }
+    setOpen(true);
+    window.dispatchEvent(new Event("mploy:coach-opened"));
+  };
   const inputRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -119,9 +148,25 @@ const CareerCoachChatbot = () => {
   }, [messages, loading]);
 
   useEffect(() => {
-    const openCoach = () => setOpen(true);
-    window.addEventListener("mploy:open-coach", openCoach);
-    return () => window.removeEventListener("mploy:open-coach", openCoach);
+    const onOpen = () => openCoach();
+    const onClose = () => closeCoach();
+    const onPopState = () => {
+      if (suppressPopRef.current) { suppressPopRef.current = false; return; }
+      setOpen((was) => {
+        if (was) window.dispatchEvent(new Event("mploy:coach-closed"));
+        return false;
+      });
+    };
+    window.addEventListener("mploy:open-coach", onOpen);
+    if ((window as any).__mployCoachPending) { (window as any).__mployCoachPending = false; openCoach(); }
+    window.addEventListener("mploy:close-coach", onClose);
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("mploy:open-coach", onOpen);
+      window.removeEventListener("mploy:close-coach", onClose);
+      window.removeEventListener("popstate", onPopState);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -131,7 +176,7 @@ const CareerCoachChatbot = () => {
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") closeCoach();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -246,7 +291,7 @@ const CareerCoachChatbot = () => {
         transition={{ delay: 1, type: "spring", stiffness: 200 }}
         whileHover={{ scale: 1.08 }}
         whileTap={{ scale: 0.95 }}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => (open ? closeCoach() : openCoach())}
         data-coach-launcher className="fixed bottom-6 right-6 z-[60] flex items-center justify-center"
         aria-label={open ? "Close M-Ploy Coach chat" : "Open M-Ploy Coach chat"}
         aria-expanded={open}
@@ -256,22 +301,58 @@ const CareerCoachChatbot = () => {
 
       <AnimatePresence>
         {open && (
+          <>
+          <motion.button
+            type="button"
+            aria-label="Close M-Ploy Coach"
+            data-coach-backdrop
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => closeCoach()}
+            className="fixed inset-x-0 top-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:bottom-0 z-[55] bg-black/40 cursor-default"
+          />
           <motion.div
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            role="dialog" aria-label="M-Ploy Coach chat"
-            className="fixed bottom-24 right-4 sm:right-6 z-[60] w-[calc(100vw-2rem)] sm:w-[400px] h-[70vh] sm:h-[560px] max-h-[600px] rounded-2xl bg-card border border-border shadow-2xl flex flex-col overflow-hidden"
+            role="dialog" aria-modal="true" aria-label="M-Ploy Coach chat"
+            data-coach-panel
+            className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] sm:bottom-24 right-4 sm:right-6 z-[60] w-[calc(100vw-2rem)] sm:w-[400px] h-[70dvh] sm:h-[560px] max-h-[calc(100dvh-11rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:max-h-[600px] rounded-2xl bg-card border border-border shadow-2xl flex flex-col overflow-hidden"
           >
-            <div className="bg-gradient-primary text-primary-foreground p-4 flex items-center gap-3">
+            <div
+              className="bg-gradient-primary text-primary-foreground p-4 pt-[max(1rem,env(safe-area-inset-top))] flex items-center gap-3 touch-none select-none"
+              onPointerDown={(e) => { dragStartYRef.current = e.clientY; e.currentTarget.setPointerCapture?.(e.pointerId); }}
+              onPointerMove={(e) => {
+                const start = dragStartYRef.current;
+                if (start !== null && e.clientY - start > 70) {
+                  dragStartYRef.current = null;
+                  closeCoach();
+                }
+              }}
+              onPointerUp={() => { dragStartYRef.current = null; }}
+              onPointerCancel={() => { dragStartYRef.current = null; }}
+            >
               <div className="h-10 w-10 rounded-xl bg-background/95 flex items-center justify-center ring-2 ring-primary-foreground/30">
                 <img src={mployLogo} alt="M-Ploy" className="h-7 w-7 object-contain" />
               </div>
-              <div className="flex-1">
+              <div className="flex-1 min-w-0">
                 <p className="font-semibold text-sm">M-Ploy Coach</p>
                 <p className="text-xs opacity-80">Career & life assistant • Online</p>
               </div>
+              <button
+                type="button"
+                data-coach-close
+                aria-label="Close M-Ploy Coach"
+                onClick={() => closeCoach()}
+                className="h-11 w-11 shrink-0 rounded-full bg-primary-foreground/15 hover:bg-primary-foreground/25 active:bg-primary-foreground/30 flex items-center justify-center"
+              >
+                <X className="h-6 w-6" />
+              </button>
+            </div>
+            <div aria-hidden className="flex justify-center bg-gradient-primary pb-1.5 -mt-1">
+              <span className="h-1 w-10 rounded-full bg-primary-foreground/40" />
             </div>
 
             <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-3 bg-muted/20">
@@ -407,6 +488,7 @@ const CareerCoachChatbot = () => {
               </div>
             </form>
           </motion.div>
+          </>
         )}
       </AnimatePresence>
     </>

@@ -31,3 +31,50 @@ test("shop page loads", async ({ page }) => {
   expect(response?.ok()).toBeTruthy();
   await expect(page.locator("body")).not.toContainText("Page Not Found");
 });
+
+test.describe("coach close paths (app mode)", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  const openCoach = async (page: import("@playwright/test").Page) => {
+    await page.addInitScript(() => localStorage.setItem("mploy-promotions-last-shown-v2", String(Date.now())));
+    await page.goto("/?app=1");
+    await page.getByRole("button", { name: "Coach", exact: true }).click();
+    await expect(page.locator("[data-coach-panel]")).toBeVisible();
+    await expect(page.locator("[data-coach-close]")).toBeVisible();
+  };
+  test("close X", async ({ page }) => {
+    await openCoach(page);
+    await page.locator("[data-coach-close]").click();
+    await expect(page.locator("[data-coach-panel]")).toHaveCount(0);
+  });
+  test("backdrop tap", async ({ page }) => {
+    await openCoach(page);
+    await page.locator("[data-coach-backdrop]").click({ position: { x: 20, y: 80 } });
+    await expect(page.locator("[data-coach-panel]")).toHaveCount(0);
+  });
+  test("Escape", async ({ page }) => {
+    await openCoach(page);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-coach-panel]")).toHaveCount(0);
+  });
+  test("browser/Android back", async ({ page }) => {
+    await openCoach(page);
+    await page.goBack();
+    await expect(page.locator("[data-coach-panel]")).toHaveCount(0);
+    await expect(page).toHaveURL(/app=1/);
+  });
+  test("swipe down on header", async ({ page }) => {
+    await openCoach(page);
+    await page.waitForTimeout(600);
+    const box = await page.locator("[data-coach-panel]").boundingBox();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + 30);
+    await page.mouse.down();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + 140, { steps: 8 });
+    await page.mouse.up();
+    await expect(page.locator("[data-coach-panel]")).toHaveCount(0);
+  });
+  test("Coach tab toggles closed, tab bar stays accessible", async ({ page }) => {
+    await openCoach(page);
+    await page.getByRole("button", { name: "Coach", exact: true }).click();
+    await expect(page.locator("[data-coach-panel]")).toHaveCount(0);
+  });
+});

@@ -7,6 +7,7 @@ import { useKidsMode } from "@/contexts/KidsModeContext";
 import { fetchKidProfiles, type KidProfile } from "@/lib/kids-api";
 import { KidAvatar } from "@/components/kids/KidsBits";
 import { FestiveFooterGreeting, FestiveLights } from "@/components/FestiveSeason";
+import { isAppMode } from "@/lib/app-shell";
 
 /**
  * Walled-garden shell for /kids/**. Renders NO adult navigation,
@@ -89,7 +90,7 @@ export const KidsLayout = ({ children }: { children?: ReactNode }) => {
             <Button
               type="button"
               className="min-h-11 rounded-full bg-rose-500 font-bold text-white hover:bg-rose-600"
-              onClick={() => requestExit("/")}
+              onClick={() => requestExit(isAppMode() ? "/app/more" : "/")}
             >
               <Lock className="mr-2 h-5 w-5" aria-hidden="true" />
               Exit

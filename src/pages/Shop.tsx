@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { BookOpen, Search, Store } from "lucide-react";
@@ -20,6 +20,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import usePageTitle from "@/hooks/usePageTitle";
+import { isAppMode } from "@/lib/app-shell";
 import { marketplaceDb } from "@/lib/marketplace-db";
 import {
   AGE_TIER_OPTIONS,
@@ -38,11 +39,15 @@ const CATALOG_COLUMNS =
 
 const Shop = () => {
   usePageTitle("Marketplace — Kids' Books");
-  const [query, setQuery] = useState("");
-  const [ageTier, setAgeTier] = useState<AgeTier | "any">("any");
-  const [format, setFormat] = useState<ProductFormat | "any">("any");
-  const [kidSafeOnly, setKidSafeOnly] = useState(false);
-  const [inStockOnly, setInStockOnly] = useState(false);
+  const [savedShop] = useState(() => { try { return JSON.parse(localStorage.getItem("mploy-state-shop-filters") ?? "{}"); } catch { return {}; } });
+  const [query, setQuery] = useState(savedShop.query ?? "");
+  const [ageTier, setAgeTier] = useState<AgeTier | "any">(savedShop.ageTier ?? "any");
+  const [format, setFormat] = useState<ProductFormat | "any">(savedShop.format ?? "any");
+  const [kidSafeOnly, setKidSafeOnly] = useState(Boolean(savedShop.kidSafeOnly));
+  const [inStockOnly, setInStockOnly] = useState(Boolean(savedShop.inStockOnly));
+  useEffect(() => {
+    try { localStorage.setItem("mploy-state-shop-filters", JSON.stringify({ query, ageTier, format, kidSafeOnly, inStockOnly })); } catch { /* ignore */ }
+  }, [query, ageTier, format, kidSafeOnly, inStockOnly]);
   const [selected, setSelected] = useState<CatalogProduct | null>(null);
 
   const {
@@ -94,11 +99,23 @@ const Shop = () => {
                 and delivery.
               </p>
             </div>
-            <Button asChild variant="outline" className="rounded-xl">
-              <Link to="/seller/register">
-                <Store className="mr-2 h-4 w-4" /> Become a seller
-              </Link>
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {isAppMode() && (
+                <Button asChild variant="ghost" className="rounded-xl">
+                  <Link to="/app/more">← More</Link>
+                </Button>
+              )}
+              <Button asChild variant="outline" className="rounded-xl">
+                <Link to="/seller/dashboard">
+                  <Store className="mr-2 h-4 w-4" /> Seller dashboard
+                </Link>
+              </Button>
+              <Button asChild variant="outline" className="rounded-xl">
+                <Link to="/seller/register">
+                  <Store className="mr-2 h-4 w-4" /> Become a seller
+                </Link>
+              </Button>
+            </div>
           </div>
 
           {/* Filters */}

@@ -69,6 +69,6 @@ export const fetchAppNotifications = async (): Promise<AppNotification[]> => {
       items.push({ id: `event-${e.slug}`, kind: "event", title: e.title, body: `${new Date(e.start_at).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}${e.venue ? ` · ${e.venue}` : ""}`, href: `/events/${e.slug}`, at: e.start_at });
     }
   } catch { /* events are best-effort */ }
-  items.push({ id: "welcome-1.1", kind: "announcement", title: "Welcome to the new M-Ploy App", body: "Bottom tabs, settings, notifications and in-app updates are here. Tell us what you think via Help in More.", href: "/app/more", at: "2026-12-22T00:00:00+03:00" });
+  items.push({ id: "welcome-1.2", kind: "announcement", title: "Kids Hub & Marketplace are now in the app", body: "New app home with quick actions, Kids Learning Center and Marketplace featured, and Contact the developers (CTO) in More and Settings.", href: "/app/more", at: "2026-12-22T00:00:00+03:00" });
   return items;
 };

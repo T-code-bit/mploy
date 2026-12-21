@@ -24,6 +24,38 @@ const MPLOY_PLANS: Record<string, "basic" | "premium"> = {
   mploy_premium_monthly_199900: "premium",
 }
 
+// Expected charge per tier, in KES subunits (must match
+// paystack-create-subscription and src/lib/subscription.ts).
+const EXPECTED_AMOUNT: Record<"basic" | "premium", number> = {
+  basic: 99900, // KES 999
+  premium: 199900, // KES 1,999
+}
+
+/**
+ * Amount/currency assertion for activating events. The HMAC proves the
+ * event came from Paystack; this proves it is for the amount we sell.
+ * Paystack places amount/currency on the plan (subscription.create) or the
+ * invoice (invoice.update); every amount/currency present must match.
+ * Events carrying neither an amount nor a currency are rejected; an event
+ * with a KES currency but no amount is logged and allowed (the plan name
+ * already encodes the amount) so a payload-shape change cannot silently
+ * break renewals.
+ */
+const amountMatchesTier = (data: Record<string, any>, tier: "basic" | "premium") => {
+  const amounts = [data.amount, data.plan?.amount, data.invoice?.amount]
+    .filter((value) => value !== undefined && value !== null)
+    .map((value) => Number(value))
+  const currencies = [data.currency, data.plan?.currency, data.invoice?.currency]
+    .filter((value) => typeof value === "string" && value.length > 0)
+    .map((value) => String(value).toUpperCase())
+  if (currencies.some((currency) => currency !== "KES")) return false
+  if (amounts.length === 0) {
+    console.warn("paystack webhook activating event without amount field")
+    return currencies.length > 0
+  }
+  return amounts.every((amount) => amount === EXPECTED_AMOUNT[tier])
+}
+
 const eventTime = (data: Record<string, any>) => {
   for (const value of [
     data.updated_at,
@@ -86,7 +118,9 @@ serve(async (req) => {
         || !MPLOY_PLANS[planName]
         || !tier
         || !subscriptionCode
+        || !amountMatchesTier(data, tier)
       ) {
+        console.warn("paystack webhook activating event rejected:", eventName)
         return json({ received: true, matched: false })
       }
     }
@@ -103,6 +137,10 @@ serve(async (req) => {
       existing = (await supabase.from("paystack_subscribers").select("*").eq("email", email).maybeSingle()).data
     }
 
+    if (requestedUserId && existing && existing.user_id !== requestedUserId) {
+      console.warn("paystack webhook user mismatch:", eventName)
+      return json({ received: true, matched: false })
+    }
     const userId = requestedUserId || existing?.user_id
     const subscriberEmail = email || existing?.email
     if (!userId || !subscriberEmail) {

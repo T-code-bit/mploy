@@ -31,3 +31,19 @@ describe("career coach platform knowledge", () => {
       "never share access codes", "Remote push is not live yet"]) expect(fn).toContain(s);
   });
 });
+describe("app home spacing (v1.2.2)", () => {
+  it("AppShell renders before Routes so top spacer clears the fixed bar", () => {
+    const app = read("../App.tsx");
+    expect(app.indexOf("<AppShell />")).toBeLessThan(app.indexOf("<Routes>"));
+    expect(app.indexOf("<AppShellBottomSpacer />")).toBeGreaterThan(app.indexOf("</Routes>"));
+  });
+  it("top bar and home have breathing room, 44px targets", () => {
+    const shell = read("../components/app/AppShell.tsx");
+    expect(shell).toContain("px-5 h-16");
+    expect(shell).toContain("h-11 w-11 flex items-center justify-center");
+    const home = read("../pages/app/AppHome.tsx");
+    expect(home).toContain("px-5 pt-7");
+    expect(home).toContain("space-y-8");
+    expect(home).toContain("grid-cols-4 gap-3");
+  });
+});

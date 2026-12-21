@@ -93,22 +93,25 @@ const AppShell = () => {
     <>
       {/* Top app bar */}
       <header className="fixed top-0 inset-x-0 z-50 bg-background/95 backdrop-blur border-b border-border pt-[env(safe-area-inset-top)]">
-        <div className="flex items-center justify-between px-4 h-14 max-w-3xl mx-auto">
-          <Link to="/" className="flex items-center gap-2" aria-label="M-Ploy home">
-            <img src={mployLogo} alt="" className="h-8 w-auto object-contain mix-blend-multiply" />
-            <span className="font-display font-bold text-foreground">M-Ploy</span>
+        <div className="flex items-center justify-between gap-3 px-5 h-16 max-w-3xl mx-auto">
+          <Link to="/" className="flex items-center gap-2.5 shrink-0 py-1" aria-label="M-Ploy home">
+            <span className="relative block h-10 w-9 overflow-hidden shrink-0" aria-hidden>
+              {/* Logo artwork has large built-in whitespace; crop to the mark. */}
+              <img src={mployLogo} alt="" className="absolute left-1/2 top-1/2 h-[72px] w-auto max-w-none -translate-x-1/2 -translate-y-1/2 object-contain mix-blend-multiply" />
+            </span>
+            <span className="font-display text-lg font-bold tracking-tight text-foreground">M-Ploy</span>
           </Link>
-          <div className="flex items-center gap-1">
-            <button type="button" aria-label="Refresh" className="p-2 rounded-full hover:bg-muted" onClick={() => window.location.reload()}>
+          <div className="flex items-center gap-1.5">
+            <button type="button" aria-label="Refresh" className="h-11 w-11 flex items-center justify-center rounded-full hover:bg-muted" onClick={() => window.location.reload()}>
               <RefreshCw className="h-5 w-5 text-muted-foreground" />
             </button>
-            <Link to="/app/notifications" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} className="relative p-2 rounded-full hover:bg-muted">
+            <Link to="/app/notifications" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} className="relative h-11 w-11 flex items-center justify-center rounded-full hover:bg-muted">
               <Bell className="h-5 w-5 text-foreground" />
               {unread > 0 && (
-                <span className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">{unread > 9 ? "9+" : unread}</span>
+                <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">{unread > 9 ? "9+" : unread}</span>
               )}
             </Link>
-            <Link to={user ? "/profile" : "/auth"} aria-label={user ? "Your profile" : "Sign in"} className="ml-1 h-9 w-9 rounded-full bg-primary text-primary-foreground font-bold flex items-center justify-center overflow-hidden">
+            <Link to={user ? "/profile" : "/auth"} aria-label={user ? "Your profile" : "Sign in"} className="ml-1.5 h-10 w-10 shrink-0 rounded-full bg-primary text-primary-foreground font-bold flex items-center justify-center overflow-hidden">
               {profile?.avatar_url ? <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" /> : initials}
             </Link>
           </div>
@@ -133,7 +136,7 @@ const AppShell = () => {
           </div>
         )}
       </header>
-      <div aria-hidden className="h-[calc(3.5rem+env(safe-area-inset-top))]" />
+      <div aria-hidden className="h-[calc(4rem+env(safe-area-inset-top))]" />
 
       {/* Bottom tab bar */}
       <nav aria-label="App" className="fixed bottom-0 inset-x-0 z-[70] bg-background/95 backdrop-blur border-t border-border pb-[env(safe-area-inset-bottom)]">
@@ -146,23 +149,31 @@ const AppShell = () => {
                 key={tab.label}
                 type="button"
                 aria-current={active ? "page" : undefined}
-                className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${active ? "text-primary" : "text-muted-foreground"}`}
+                className={`flex flex-col items-center gap-1 pt-2.5 pb-2 text-[11px] font-medium ${active ? "text-primary" : "text-muted-foreground"}`}
                 onClick={() => {
                   hapticTap();
                   if (tab.href === "#coach") window.dispatchEvent(new Event(coachOpen ? "mploy:close-coach" : "mploy:open-coach"));
                   else navigate(tab.href);
                 }}
               >
-                <span className={`px-4 py-0.5 rounded-full ${active ? "bg-primary/10" : ""}`}><Icon className="h-5 w-5" /></span>
+                <span className={`px-4 py-1 rounded-full ${active ? "bg-primary/10" : ""}`}><Icon className="h-5 w-5" /></span>
                 {tab.label}
               </button>
             );
           })}
         </div>
       </nav>
-      <div aria-hidden className="h-[calc(4rem+env(safe-area-inset-bottom))]" />
     </>
   );
+};
+
+/** Bottom clearance so page content never hides behind the tab bar. Render after Routes. */
+export const AppShellBottomSpacer = () => {
+  const { pathname } = useLocation();
+  const [appMode] = useState(isAppMode);
+  const hidden = HIDDEN.some((h) => pathname === h || pathname.startsWith(`${h}/`));
+  if (!appMode || hidden) return null;
+  return <div aria-hidden className="h-[calc(4.5rem+env(safe-area-inset-bottom))]" />;
 };
 
 export default AppShell;

@@ -12,7 +12,7 @@ import BackToTop from "@/components/BackToTop";
 import ScrollToTop from "@/components/ScrollToTop";
 import PromoBanners from "@/components/PromoBanners";
 import AppDownloadBanner from "@/components/AppDownloadBanner";
-import AppShell from "@/components/app/AppShell";
+import AppShell, { AppShellBottomSpacer } from "@/components/app/AppShell";
 import { isAppMode } from "@/lib/app-shell";
 import { BirthdayConfetti } from "@/components/BirthdayCelebration";
 
@@ -135,6 +135,7 @@ const App = () => (
           <ScrollToTop />
           <HashScroll />
           <BirthdayConfetti />
+          <AppShell />
           <Suspense fallback={<RouteFallback />}>
             <Routes>
               <Route path="/" element={<Index />} />
@@ -194,7 +195,7 @@ const App = () => (
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
-          <AppShell />
+          <AppShellBottomSpacer />
           <AdultChrome />
         </AuthProvider>
       </BrowserRouter>

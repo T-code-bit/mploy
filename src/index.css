@@ -383,6 +383,8 @@
 .mploy-app-mode main.pt-24, .mploy-app-mode main.pt-28 { padding-top: 1.5rem !important; }
 .mploy-app-mode { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 .mploy-app-mode [data-coach-launcher] { display: none !important; }
+/* Cookie banner sits above the bottom tab bar in the app. */
+.mploy-app-mode [data-cookie-consent] { bottom: calc(5.5rem + env(safe-area-inset-bottom)) !important; }
 
 /* Mobile-light pass (<=767px): scrolling must stay cheap on phones.
    Desktop premium look untouched. */

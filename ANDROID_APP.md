@@ -4,11 +4,11 @@ M-Ploy ships as:
 
 1. **Android APK** (Capacitor shell around the built web app, bundled assets)
    - Package ID: `com.mploy.app`, app name **M-Ploy App**
-   - Version 1.2.1 (versionCode 5), minSdk 24 (Android 7.0+), targetSdk 35
+   - Version 1.2.2 (versionCode 6), minSdk 24 (Android 7.0+), targetSdk 35
    - Permissions: `INTERNET` + `POST_NOTIFICATIONS` (opt-in reminders). No cleartext traffic, `allowBackup=false`.
    - Download: https://www.go-mploy.com/download/mploy.apk
      (Vercel rewrite → Supabase Storage bucket `app-downloads`, file
-     `mploy-1.2.1.apk`; release metadata incl. SHA-256 in `release.json`
+     `mploy-1.2.2.apk`; release metadata incl. SHA-256 in `release.json`
      in the same bucket, shown on https://www.go-mploy.com/download)
    - App links: `https://www.go-mploy.com/...` opens in the app, verified
      via `public/.well-known/assetlinks.json`.
@@ -97,3 +97,9 @@ App home trimmed to greeting, quick actions, featured Kids/Marketplace and
 brief jobs/events — full details and Contact the developers live in More.
 Normal-size social icons (20px glyph, 44px target, verified Be The Leader
 partner accounts only) in website footer/contact and developer card.
+
+## v1.2.2
+
+App home spacing: AppShell renders before Routes (welcome no longer
+under the fixed top bar), roomier top bar/home, cookie banner clears
+tab bar.

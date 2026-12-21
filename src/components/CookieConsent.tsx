@@ -121,7 +121,7 @@ const CookieConsent = () => {
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 100, opacity: 0 }}
           transition={{ type: "spring", damping: 25, stiffness: 300 }}
-          className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-lg"
+          data-cookie-consent className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-lg"
           role="dialog"
           aria-label="Cookie preferences"
         >

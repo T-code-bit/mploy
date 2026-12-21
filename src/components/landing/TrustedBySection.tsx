@@ -35,7 +35,7 @@ const TrustedBySection = () => (
             src={kenyaSealLogo}
             alt="Republic of Kenya coat of arms"
             className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
-            loading="lazy"
+            loading="lazy" decoding="async"
           />
         </div>
         <p className="text-xs font-semibold text-muted-foreground text-center leading-tight group-hover:text-foreground transition-colors">
@@ -54,7 +54,7 @@ const TrustedBySection = () => (
             src={btlLogo}
             alt="BTL (Be The Leader) logo"
             className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
-            loading="lazy"
+            loading="lazy" decoding="async"
           />
         </div>
         <p className="text-xs font-semibold text-muted-foreground text-center leading-tight group-hover:text-foreground transition-colors">

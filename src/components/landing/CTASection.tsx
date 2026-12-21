@@ -8,7 +8,7 @@ const CTASection = () => (
   <section className="py-28 relative overflow-hidden">
     {/* Background image with overlay */}
     <div className="absolute inset-0">
-      <img src={ctaBg} alt="" className="w-full h-full object-cover" loading="lazy" />
+      <img src={ctaBg} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
       <div className="absolute inset-0 bg-foreground/75 backdrop-blur-sm" />
     </div>
 

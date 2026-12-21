@@ -124,7 +124,7 @@ const VideoShowcaseSection = () => {
                     src={interviewImg}
                     alt=""
                     className="w-full h-full object-cover"
-                    loading="lazy"
+                    loading="lazy" decoding="async"
                   />
                   <span className="absolute inset-0 bg-foreground/30 group-hover:bg-foreground/40 transition-colors duration-300" />
                   <span className="absolute inset-0 flex items-center justify-center">
@@ -170,7 +170,7 @@ const VideoShowcaseSection = () => {
                       src={`https://img.youtube.com/vi/${vid.videoId}/hqdefault.jpg`}
                       alt=""
                       className="w-full h-full object-cover"
-                      loading="lazy"
+                      loading="lazy" decoding="async"
                     />
                     <span className="absolute inset-0 bg-foreground/20 group-hover:bg-foreground/30 transition-colors flex items-center justify-center">
                       <span className="h-12 w-12 rounded-full bg-card/80 flex items-center justify-center group-hover:scale-110 transition-transform">

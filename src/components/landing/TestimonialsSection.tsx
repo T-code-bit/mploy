@@ -80,7 +80,7 @@ const TestimonialsSection = () => {
                       src={t.photo_url}
                       alt={`${t.name}`}
                       className="h-11 w-11 rounded-xl object-cover ring-2 ring-border"
-                      loading="lazy"
+                      loading="lazy" decoding="async"
                     />
                   ) : (
                     <div className="h-11 w-11 rounded-xl bg-primary/10 flex items-center justify-center ring-2 ring-border">

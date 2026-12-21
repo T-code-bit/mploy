@@ -94,7 +94,7 @@ const HowItWorksSection = () => (
               src={cvPreview}
               alt="Graduates celebrating their career success"
               className="w-full h-[420px] object-cover"
-              loading="lazy"
+              loading="lazy" decoding="async"
             />
           </div>
         </motion.div>

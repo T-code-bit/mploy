@@ -98,7 +98,7 @@ const FeaturesSection = () => (
           src={cvReviewImg}
           alt="Professional reviewing CV on laptop with M-Ploy ATS tools"
           className="w-full h-[240px] sm:h-[320px] object-cover"
-          loading="lazy"
+          loading="lazy" decoding="async"
         />
       </motion.div>
 

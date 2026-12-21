@@ -95,7 +95,7 @@ const HeroSection = () => (
               src={heroTeam}
               alt="Professional team collaborating in a modern Kenyan office"
               className="w-full h-[480px] object-cover"
-              loading="eager"
+              loading="eager" decoding="async"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-foreground/40 via-transparent to-transparent" />
           </div>

@@ -377,3 +377,36 @@
   .festive-bulb { animation: none; }
 }
 .festive-lights-top { bottom: auto; top: -7px; }
+
+/* Installed-app mode: native shell replaces website chrome. */
+.mploy-app-mode [data-website-chrome] { display: none !important; }
+.mploy-app-mode main.pt-24, .mploy-app-mode main.pt-28 { padding-top: 1.5rem !important; }
+.mploy-app-mode { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+.mploy-app-mode [data-coach-launcher] { display: none !important; }
+
+/* Mobile-light pass (<=767px): scrolling must stay cheap on phones.
+   Desktop premium look untouched. */
+@media (max-width: 767px) {
+  /* Backdrop blur repaints everything beneath on every scroll frame. */
+  [class*="backdrop-blur"], .festive-hero-badge {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  /* Decorative blurred orbs: cap the filter cost, stop pulsing. */
+  [class*="blur-["], .blur-3xl {
+    filter: blur(36px) !important;
+    animation: none !important;
+  }
+  /* Lighter festive snow: fewer, dimmer flakes, no glow shadow. */
+  .festive-flake { box-shadow: none; opacity: 0.55; }
+  .festive-flake:nth-child(3n) { display: none; }
+  .festive-bulb { box-shadow: none; animation-duration: 4.5s; }
+  /* Skip rendering below-fold landing sections until near viewport. */
+  main section { content-visibility: auto; contain-intrinsic-size: auto 600px; }
+  /* Denser section rhythm on phones. */
+  main section.py-20, main section.py-24 { padding-top: 3rem; padding-bottom: 3rem; }
+  /* Blend modes force expensive compositing while scrolling. */
+  [class*="mix-blend"] { mix-blend-mode: normal !important; }
+  /* Lighter shadows. */
+  .shadow-card, .shadow-lg, .shadow-xl { box-shadow: 0 2px 10px hsl(0 0% 0% / 0.08) !important; }
+}

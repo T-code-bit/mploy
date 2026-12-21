@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   buildSettingsList,
@@ -44,5 +45,17 @@ describe("admin integration settings list", () => {
       readValue,
     );
     expect(withValue.find((s) => s.key === "ai_provider")?.value).toBe("plain-value");
+  });
+
+  it("database check constraint allows every registry setting key", () => {
+    // Regression: openrouter/groq keys were in the registry and UI but not
+    // in the DB constraint, so saving them failed in production.
+    const migration = readFileSync(
+      "supabase/migrations/20261221220000_openrouter_groq_settings.sql",
+      "utf8",
+    );
+    for (const key of Object.keys(PROVIDER_SETTINGS)) {
+      expect(migration).toContain(`'${key}'`);
+    }
   });
 });

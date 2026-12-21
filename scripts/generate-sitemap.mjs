@@ -16,6 +16,12 @@
  * static sitemap lists /events, and detail pages are discoverable via
  * internal links from /events plus their schema.org Event JSON-LD.
  * Future improvement: generate event URLs at build time from Supabase.
+ *
+ * Academy course pages are the exception: the catalogue is static
+ * (src/lib/academy.ts), so each /academy/:courseId slug is listed below.
+ * Keep ACADEMY_COURSE_SLUGS in sync with ACADEMY_COURSES — a unit test
+ * (src/lib/academy.test.ts) fails if they drift. Lesson pages are not
+ * listed: full lesson content is plan-gated.
  */
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -23,11 +29,28 @@ import { fileURLToPath } from "node:url";
 
 const SITE_ORIGIN = "https://www.go-mploy.com";
 
+/** Academy course slugs — mirror ACADEMY_COURSES in src/lib/academy.ts. */
+const ACADEMY_COURSE_SLUGS = [
+  "cv-writing-masterclass",
+  "interview-preparation",
+  "workplace-communication",
+  "professional-etiquette",
+  "personal-branding",
+  "job-search-strategies",
+  "freelancing-and-remote-work",
+  "digital-literacy-essentials",
+];
+
 /** Public routes only — mirror src/App.tsx. */
 const ROUTES = [
   { path: "/", changefreq: "daily", priority: "1.0" },
   { path: "/jobs", changefreq: "daily", priority: "0.9" },
   { path: "/academy", changefreq: "weekly", priority: "0.8" },
+  ...ACADEMY_COURSE_SLUGS.map((slug) => ({
+    path: `/academy/${slug}`,
+    changefreq: "monthly",
+    priority: "0.7",
+  })),
   { path: "/kids", changefreq: "weekly", priority: "0.8" },
   { path: "/shop", changefreq: "daily", priority: "0.7" },
   { path: "/events", changefreq: "weekly", priority: "0.8" },

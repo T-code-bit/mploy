@@ -99,6 +99,11 @@
     @apply border-border;
   }
 
+  /* Elements restored to on back-navigation clear the fixed header. */
+  [data-scroll-id] {
+    scroll-margin-top: 5.5rem;
+  }
+
   html {
     scroll-behavior: smooth;
     width: 100%;

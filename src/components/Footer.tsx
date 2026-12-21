@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { FestiveFooterGreeting, FestiveLights } from "@/components/FestiveSeason";
 
 const socialLinks = [
   {
@@ -63,7 +64,8 @@ const Footer = () => {
   };
 
   return (
-    <footer className="border-t border-border bg-card">
+    <footer className="relative border-t border-border bg-card">
+      <FestiveLights className="festive-lights-top" />
       <div className="container mx-auto px-4 py-16">
         <div className="grid grid-cols-2 md:grid-cols-12 gap-8">
           <div className="col-span-2 md:col-span-4">
@@ -209,6 +211,8 @@ const Footer = () => {
           <a href="tel:+254793264418" className="flex items-center gap-1.5 hover:text-foreground transition-colors"><Phone className="h-3.5 w-3.5 text-primary" /> +254 793 264 418</a>
           <a href="mailto:info@go-mploy.com" className="flex items-center gap-1.5 hover:text-foreground transition-colors"><Mail className="h-3.5 w-3.5 text-primary" /> info@go-mploy.com</a>
         </div>
+
+        <FestiveFooterGreeting className="mt-8" />
 
         {/* Bottom bar */}
         <div className="border-t border-border mt-6 pt-6 flex flex-col sm:flex-row justify-between items-center gap-4">

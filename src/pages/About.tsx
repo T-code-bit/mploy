@@ -18,13 +18,13 @@ const values = [
 ];
 
 const team = [
-  { name: "Cavin Apodo", role: "Founder & CEO", bio: "Founder of M-Ploy and CEO at Be The Leader (BTL), leading the mission to connect Kenyan talent with reviewed career opportunities.", image: teamCavin },
+  { name: "Cavin Apodo", role: "Founder & CEO", bio: "Founder & CEO of M-Ploy, leading the mission to connect Kenyan talent with reviewed career opportunities.", image: teamCavin },
   { name: "Phinnaline Achieng", role: "Product Manager", bio: "Product leader shaping every M-Ploy experience — from job discovery to CV building — with a relentless focus on the user.", image: teamPhinnaline },
   { name: "Brian O. Olela", role: "Chief Technology Officer & Lead Software Engineer", bio: "Architect of the M-Ploy platform, building the systems behind job listings, CV tools and the Academy.", image: teamBrian },
 ];
 
 const About = () => {
-  usePageTitle("About Us", { description: "M-Ploy is a Kenyan career platform founded in Nairobi by Cavin Apodo of Be The Leader (BTL): reviewed job listings, ATS CV tools and the Ready-to-Work Academy.", path: "/about" });
+  usePageTitle("About Us", { description: "M-Ploy is a Kenyan career platform founded in Nairobi by Cavin Apodo, Founder & CEO of M-Ploy: reviewed job listings, ATS CV tools and the Ready-to-Work Academy.", path: "/about" });
   return (
     <div className="min-h-screen bg-background">
     <Navbar />

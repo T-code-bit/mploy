@@ -282,3 +282,93 @@
   }
   html { scroll-behavior: auto !important; }
 }
+
+/* Premium Christmas / New Year layer (21 Dec 2026 – 2 Jan 2027 Nairobi).
+   Evergreen + gold to match the M-Ploy palette; decoration only. */
+.festive-greeting-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 2rem;
+  padding: 0 1rem;
+  background: linear-gradient(90deg, hsl(165 55% 12%), hsl(160 50% 18%) 50%, hsl(165 55% 12%));
+  color: hsl(43 80% 78%);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-align: center;
+  border-bottom: 1px solid hsl(43 65% 45% / 0.45);
+}
+.festive-lights {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -7px;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 6px;
+  pointer-events: none;
+  z-index: 1;
+}
+.festive-bulb {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  flex: none;
+  box-shadow: 0 0 8px 2px currentColor;
+  animation: festive-twinkle 2.8s ease-in-out infinite;
+}
+@keyframes festive-twinkle {
+  0%, 100% { opacity: 1; transform: translateY(0); }
+  50% { opacity: 0.35; transform: translateY(1px); }
+}
+.festive-snow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+.festive-flake {
+  position: absolute;
+  top: -12px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 0 6px hsl(0 0% 100% / 0.8);
+  animation-name: festive-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+@keyframes festive-fall {
+  to { transform: translate(var(--festive-drift, 24px), 105vh); }
+}
+.festive-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding: 0.45rem 1rem;
+  border-radius: 9999px;
+  border: 1px solid hsl(43 75% 55% / 0.55);
+  background: hsl(43 80% 50% / 0.12);
+  color: hsl(43 85% 80%);
+  font-size: 0.875rem;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+}
+.festive-footer-greeting {
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: hsl(36 80% 38%);
+}
+@media (max-width: 640px) {
+  .festive-bulb:nth-child(even) { display: none; }
+  .festive-greeting-bar { font-size: 0.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .festive-snow { display: none; }
+  .festive-bulb { animation: none; }
+}
+.festive-lights-top { bottom: auto; top: -7px; }

@@ -3,12 +3,14 @@ import { motion } from "framer-motion";
 import { ShieldCheck, FileCheck, GraduationCap, ArrowRight, Sparkles, Globe, Users, TrendingUp } from "lucide-react";
 import { Link } from "react-router-dom";
 import heroTeam from "@/assets/hero-team.jpg";
+import { FestiveHeroBadge, FestiveSnow } from "@/components/FestiveSeason";
 
 const HeroSection = () => (
   <section className="relative bg-hero min-h-screen flex items-center overflow-hidden">
     <div className="absolute top-1/4 -left-20 w-[500px] h-[500px] rounded-full bg-primary/8 blur-[120px] animate-pulse" />
     <div className="absolute bottom-1/4 right-0 w-[600px] h-[600px] rounded-full bg-secondary/6 blur-[140px]" />
     <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[400px] rounded-full bg-primary/4 blur-[160px] rotate-45" />
+    <FestiveSnow />
     <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'radial-gradient(circle, #fff 1px, transparent 1px)', backgroundSize: '32px 32px' }} />
 
     <div className="container mx-auto px-4 relative z-10 py-32">
@@ -18,6 +20,9 @@ const HeroSection = () => (
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
         >
+          <div>
+            <FestiveHeroBadge />
+          </div>
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}

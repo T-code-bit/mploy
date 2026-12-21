@@ -5,7 +5,7 @@
 [![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB&style=for-the-badge)](https://reactjs.org/)
 [![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?logo=supabase&logoColor=white&style=for-the-badge)](https://supabase.com/)
 
-**An employability platform founded by Cavin Apodo, CEO at Be The Leader (BTL), connecting Kenyan job seekers with employers while building essential skills.**
+**An employability platform founded by Cavin Apodo, Founder & CEO of M-Ploy, connecting Kenyan job seekers with employers while building essential skills.**
 
 ---
 

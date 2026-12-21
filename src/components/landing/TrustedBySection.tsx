@@ -15,7 +15,7 @@ const TrustedBySection = () => (
           In Partnership With
         </p>
         <p className="text-sm text-muted-foreground">
-          M-Ploy was founded by Cavin Apodo, CEO at Be The Leader (BTL).
+          M-Ploy was founded by Cavin Apodo, its Founder & CEO.
         </p>
       </motion.div>
 

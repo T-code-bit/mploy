@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useKidsMode } from "@/contexts/KidsModeContext";
 import { fetchKidProfiles, type KidProfile } from "@/lib/kids-api";
 import { KidAvatar } from "@/components/kids/KidsBits";
+import { FestiveFooterGreeting, FestiveLights } from "@/components/FestiveSeason";
 
 /**
  * Walled-garden shell for /kids/**. Renders NO adult navigation,
@@ -40,6 +41,7 @@ export const KidsLayout = ({ children }: { children?: ReactNode }) => {
   return (
     <div className="flex min-h-screen flex-col bg-gradient-to-b from-sky-100 via-amber-50 to-emerald-50 text-slate-900">
       <header className="sticky top-0 z-40 border-b-4 border-amber-300 bg-white/95 backdrop-blur">
+        <FestiveLights />
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
           <Link
             to="/kids"
@@ -102,6 +104,7 @@ export const KidsLayout = ({ children }: { children?: ReactNode }) => {
         <p className="px-4 text-center text-sm font-medium text-slate-500">
           A safe place to learn and grow. No ads, no chats, no outside links — just lessons.
         </p>
+        <FestiveFooterGreeting className="mt-1 px-4" />
       </footer>
     </div>
   );

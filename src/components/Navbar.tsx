@@ -5,6 +5,7 @@ import { Menu, X, LogOut, ChevronDown, Home, Briefcase, FileText, GraduationCap,
 import mployLogo from "@/assets/mploy-logo.png";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
+import { FestiveGreetingBar, FestiveLights } from "@/components/FestiveSeason";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -47,6 +48,7 @@ const Navbar = () => {
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 glass">
+      <FestiveGreetingBar />
       <div className="container mx-auto flex items-center justify-between h-16 px-4">
         <Link to="/" className="flex items-center gap-2 group shrink-0">
           <img src={mployLogo} alt="M-Ploy logo" className="h-12 w-auto max-w-[160px] object-contain mix-blend-multiply dark:mix-blend-screen" />
@@ -135,7 +137,7 @@ const Navbar = () => {
             transition={{ duration: 0.25, ease: "easeInOut" }}
             className="lg:hidden bg-card/98 backdrop-blur-2xl border-b border-border overflow-hidden"
           >
-            <div className="container mx-auto px-5 py-5 flex flex-col gap-0.5 max-h-[calc(100dvh-4rem)] overflow-y-auto">
+            <div className="container mx-auto px-5 py-5 flex flex-col gap-0.5 max-h-[calc(100dvh-6rem)] overflow-y-auto">
               {/* Primary navigation */}
               <p className="px-3 pb-1.5 text-[11px] font-semibold text-muted-foreground/70 uppercase tracking-widest">
                 Navigate
@@ -256,6 +258,7 @@ const Navbar = () => {
           </motion.div>
         )}
       </AnimatePresence>
+      <FestiveLights />
     </nav>
   );
 };

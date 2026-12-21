@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Phone, BookOpen, CalendarDays, ExternalLink, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,10 +21,44 @@ const isSummitLive = () => Date.now() <= AES_END.getTime();
 /** Full-screen announcement shown at most once every 24 hours per browser. */
 const PromoBanners = () => {
   const [open, setOpen] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
+  // Never interrupt the admin console or the kids area.
+  const suppressed = pathname.startsWith("/admin") || pathname === "/kids" || pathname.startsWith("/kids/");
   const birthdayActive = useBirthdayCelebration();
   const summitLive = isSummitLive();
 
+  // Escape to close, focus trap, and focus restoration.
   useEffect(() => {
+    if (!open) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const dialog = dialogRef.current;
+    const focusables = () =>
+      Array.from(
+        dialog?.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter((el) => !el.hasAttribute("disabled") && el.offsetParent !== null);
+    focusables()[0]?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setOpen(false); return; }
+      if (e.key !== "Tab") return;
+      const items = focusables();
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      previouslyFocused?.focus?.();
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (suppressed) return;
     let shownWithinLastDay = false;
     try {
       const lastShown = Number(localStorage.getItem(PROMO_LAST_SHOWN_KEY) || 0);
@@ -42,11 +77,11 @@ const PromoBanners = () => {
       }
     }, 900);
     return () => clearTimeout(t);
-  }, []);
+  }, [suppressed]);
 
   return (
     <AnimatePresence>
-      {open && !birthdayActive && (
+      {open && !birthdayActive && !suppressed && (
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -58,6 +93,7 @@ const PromoBanners = () => {
           onClick={() => setOpen(false)}
         >
           <motion.div
+            ref={dialogRef}
             initial={{ opacity: 0, y: 40, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 30, scale: 0.96 }}

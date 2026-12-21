@@ -25,7 +25,7 @@ const CTASection = () => (
         Ready to Land <span className="text-gradient-accent">Your Next Role?</span>
       </h2>
       <p className="text-primary-foreground/50 max-w-lg mx-auto mb-10 text-lg">
-        Join thousands of job seekers who trust M-Ploy for verified careers, optimized skills, and total readiness.
+        Browse reviewed job listings, build an ATS-ready CV, and learn with the Ready-to-Work Academy.
       </p>
       <div className="flex flex-col sm:flex-row gap-3 justify-center">
         <Link to="/jobs" className="w-full sm:w-auto">

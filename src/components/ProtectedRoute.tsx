@@ -1,51 +1,64 @@
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 
-interface ProtectedRouteProps {
-  children: React.ReactNode;
-  requiredRole?: "job_seeker" | "employer" | "admin";
-}
+export type UserRole = "job_seeker" | "employer" | "admin";
 
-const isProfileComplete = (profile: any): boolean => {
-  if (!profile) return false;
-  const { full_name, phone, address, bio } = profile;
-  return !!(full_name?.trim() && phone?.trim() && address?.trim() && bio?.trim());
+/**
+ * Pure route-guard decision.
+ * - No resolved role can access nothing.
+ * - Admins may access every route.
+ * - With no `requiredRole`, any authenticated role may access the route.
+ * - `requiredRole="job_seeker"` allows job seekers and employers (employers
+ *   may use job-seeker areas such as the CV builder), but never the reverse.
+ * - `requiredRole="employer"` / `"admin"` are exact matches (plus admin).
+ *   In particular, an employer must NOT pass an admin guard.
+ */
+export const canAccess = (
+  role: UserRole | null | undefined,
+  requiredRole?: UserRole,
+): boolean => {
+  if (!role) return false;
+  if (role === "admin") return true;
+  if (!requiredRole) return true;
+  if (requiredRole === "job_seeker") return role === "job_seeker" || role === "employer";
+  return role === requiredRole;
 };
 
+export const homeForRole = (role: UserRole | null | undefined): string => {
+  if (role === "admin") return "/admin";
+  if (role === "employer") return "/employer";
+  return "/dashboard";
+};
+
+interface ProtectedRouteProps {
+  children: React.ReactNode;
+  requiredRole?: UserRole;
+}
+
 const ProtectedRoute = ({ children, requiredRole }: ProtectedRouteProps) => {
-  const { user, userRole, profile, loading } = useAuth();
+  const { user, userRole, loading } = useAuth();
   const location = useLocation();
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="min-h-screen flex items-center justify-center bg-background" role="status" aria-label="Loading">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
       </div>
     );
   }
 
   if (!user) {
-    return <Navigate to="/auth" replace />;
+    const from = `${location.pathname}${location.search}${location.hash}`;
+    return <Navigate to="/auth" replace state={{ from }} />;
   }
 
-  if (!userRole) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-      </div>
-    );
-  }
+  // AuthContext resolves a role (defaulting to job_seeker) with a timeout, so
+  // a null role here is treated as least-privileged rather than spinning
+  // forever. It can never satisfy employer/admin guards.
+  const effectiveRole: UserRole = userRole ?? "job_seeker";
 
-  // Admins bypass all profile and role checks
-  if (userRole === "admin") {
-    return <>{children}</>;
-  }
-
-  // Profile completion is optional — users are reminded in-app, never blocked.
-
-  // Employers can access all sections (including job seeker routes)
-  if (requiredRole && userRole !== requiredRole && userRole !== "employer") {
-    return <Navigate to="/dashboard" replace />;
+  if (!canAccess(effectiveRole, requiredRole)) {
+    return <Navigate to={homeForRole(effectiveRole)} replace />;
   }
 
   return <>{children}</>;

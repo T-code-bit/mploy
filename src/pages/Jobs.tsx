@@ -1,5 +1,5 @@
-import { useId, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useId, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
@@ -131,13 +131,36 @@ const applicationErrorMessage = (error: unknown) => {
   return "The application could not be submitted. Please retry.";
 };
 
+export const isJobExpired = (job: { deadline?: string | null }, now = new Date()): boolean =>
+  Boolean(job.deadline) && new Date(job.deadline as string).getTime() < now.getTime();
+
 const Jobs = () => {
-  usePageTitle("Verified Jobs");
+  usePageTitle("Jobs", {
+    description: "Browse job listings in Kenya reviewed before publishing. Listings that pass verification carry a Verified badge.",
+    path: "/jobs",
+  });
   const { user, userRole } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [search, setSearch] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
   const [activeFilter, setActiveFilter] = useState("All");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState("All");
+  const [locationFilter, setLocationFilter] = useState("All");
+  const [typeFilter, setTypeFilter] = useState("All");
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+
+  // Keep ?q= in sync so searches are shareable and the site SearchAction works.
+  useEffect(() => {
+    const q = searchParams.get("q") ?? "";
+    if (q !== search) setSearch(q);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+  const updateSearch = (value: string) => {
+    setSearch(value);
+    setSearchParams(value ? { q: value } : {}, { replace: true });
+  };
   const [selectedJob, setSelectedJob] = useState<any>(null);
   const [viewJob, setViewJob] = useState<any>(null);
   const [deleteJob, setDeleteJob] = useState<any>(null);
@@ -155,7 +178,7 @@ const Jobs = () => {
   const [county, setCounty] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
 
-  const { data: jobs = [], isLoading } = useQuery({
+  const { data: jobs = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["jobs"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -257,6 +280,19 @@ const Jobs = () => {
     setDateOfBirth("");
   };
 
+  const categoryOptions = useMemo(
+    () => ["All", ...Array.from(new Set(jobs.map((j) => j.category).filter(Boolean))).sort()],
+    [jobs],
+  );
+  const locationOptions = useMemo(
+    () => ["All", ...Array.from(new Set(jobs.map((j) => j.location).filter(Boolean))).sort()],
+    [jobs],
+  );
+  const typeOptions = useMemo(
+    () => ["All", ...Array.from(new Set(jobs.map((j) => j.type).filter(Boolean))).sort()],
+    [jobs],
+  );
+
   const filtered = jobs.filter((job) => {
     const matchesSearch =
       !search ||
@@ -268,10 +304,14 @@ const Jobs = () => {
 
     const matchesFilter =
       activeFilter === "All" ||
-      (activeFilter === "Remote" && job.location.toLowerCase().includes("remote")) ||
+      (activeFilter === "Remote" && (job.location || "").toLowerCase().includes("remote")) ||
       job.type === activeFilter;
+    const matchesCategory = categoryFilter === "All" || job.category === categoryFilter;
+    const matchesLocation = locationFilter === "All" || job.location === locationFilter;
+    const matchesType = typeFilter === "All" || job.type === typeFilter;
+    const matchesVerified = !verifiedOnly || Boolean(job.is_verified);
 
-    return matchesSearch && matchesFilter;
+    return matchesSearch && matchesFilter && matchesCategory && matchesLocation && matchesType && matchesVerified;
   });
 
   const timeAgo = (dateStr: string) => {
@@ -285,9 +325,13 @@ const Jobs = () => {
   };
 
   const handleApplyClick = (job: any) => {
+    if (isJobExpired(job)) {
+      toast.error("This job's deadline has passed and it is no longer accepting applications.");
+      return;
+    }
     if (!user) {
       toast.error("Please sign in to apply for jobs");
-      navigate("/auth");
+      navigate("/auth", { state: { from: "/jobs" } });
       return;
     }
     if (userRole === "employer") {
@@ -327,13 +371,13 @@ const Jobs = () => {
             <div className="relative z-10">
               <div className="flex items-center gap-2.5 mb-3">
                 <Globe className="h-5 w-5 text-secondary" />
-                <span className="text-sm font-medium text-primary-foreground/60">Global Opportunities</span>
+                <span className="text-sm font-medium text-primary-foreground/60">Opportunities across Kenya</span>
               </div>
               <h1 className="font-display text-3xl sm:text-4xl font-bold text-primary-foreground tracking-tight mb-2">
-                Verified Job Vault
+                Job Listings
               </h1>
               <p className="text-primary-foreground/50 max-w-md">
-                Global opportunities, zero scams. Every listing verified and authenticated.
+                Listings are reviewed before publishing. Those that pass verification carry a Verified badge — always check for it, and never pay anyone to apply.
               </p>
             </div>
           </div>
@@ -342,23 +386,69 @@ const Jobs = () => {
           <div className="flex flex-col sm:flex-row gap-3 mb-6">
             <div className="relative flex-1">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <label htmlFor="job-search" className="sr-only">Search jobs</label>
               <Input
+                id="job-search"
+                type="search"
                 placeholder="Search jobs, companies, locations, or skills..."
                 className="pl-11 h-12 rounded-xl bg-card border-border shadow-xs"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => updateSearch(e.target.value)}
               />
             </div>
-            <Button variant="outline" className="gap-2 h-12 rounded-xl px-5">
-              <Filter className="h-4 w-4" /> Filters
+            <Button
+              variant="outline"
+              className="gap-2 h-12 rounded-xl px-5"
+              aria-expanded={filtersOpen}
+              aria-controls="job-filters"
+              onClick={() => setFiltersOpen((open) => !open)}
+            >
+              <Filter className="h-4 w-4" aria-hidden="true" /> Filters
             </Button>
           </div>
+
+          {filtersOpen && (
+            <div id="job-filters" className="mb-6 grid gap-3 rounded-2xl border border-border bg-card p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                { id: "filter-category", label: "Category", value: categoryFilter, set: setCategoryFilter, options: categoryOptions },
+                { id: "filter-location", label: "Location", value: locationFilter, set: setLocationFilter, options: locationOptions },
+                { id: "filter-type", label: "Job type", value: typeFilter, set: setTypeFilter, options: typeOptions },
+              ].map((field) => (
+                <div key={field.id} className="space-y-2">
+                  <Label htmlFor={field.id}>{field.label}</Label>
+                  <Select value={field.value} onValueChange={field.set}>
+                    <SelectTrigger id={field.id} className="rounded-xl h-11">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl max-h-60">
+                      {field.options.map((option) => (
+                        <SelectItem key={option} value={option}>{option}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ))}
+              <div className="flex items-end pb-1">
+                <label htmlFor="filter-verified" className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
+                  <input
+                    id="filter-verified"
+                    type="checkbox"
+                    checked={verifiedOnly}
+                    onChange={(e) => setVerifiedOnly(e.target.checked)}
+                    className="h-4 w-4 accent-primary"
+                  />
+                  Verified listings only
+                </label>
+              </div>
+            </div>
+          )}
 
           {/* Quick filters */}
           <div className="flex flex-wrap gap-2 mb-8">
             {categories.map((f) => (
               <button
                 key={f}
+                aria-pressed={activeFilter === f}
                 onClick={() => setActiveFilter(f)}
                 className={`px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 ${
                   activeFilter === f
@@ -378,8 +468,20 @@ const Jobs = () => {
             </div>
           )}
 
+          {/* Error (distinct from "no jobs") */}
+          {!isLoading && isError && (
+            <div className="text-center py-20" role="alert">
+              <div className="inline-flex p-5 rounded-2xl bg-destructive/10 mb-5">
+                <AlertCircle className="h-10 w-10 text-destructive" aria-hidden="true" />
+              </div>
+              <p className="text-foreground text-lg font-medium mb-2">We couldn&apos;t load jobs.</p>
+              <p className="text-muted-foreground mb-6">Check your connection and try again.</p>
+              <Button onClick={() => refetch()} className="rounded-xl">Retry</Button>
+            </div>
+          )}
+
           {/* Listings */}
-          {!isLoading && (
+          {!isLoading && !isError && (
             <div className="grid gap-3">
               <AnimatePresence>
                 {filtered.map((job, i) => (
@@ -401,7 +503,9 @@ const Jobs = () => {
                             <div className="flex min-w-0 items-center gap-2">
                               <h3 className="break-words font-display font-semibold text-card-foreground text-lg">{job.title}</h3>
                               {job.is_verified && (
-                                <ShieldCheck className="h-4 w-4 text-primary" />
+                                <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
+                                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> Verified
+                                </span>
                               )}
                             </div>
                             <p className="break-words text-sm text-muted-foreground">{job.company}</p>
@@ -468,13 +572,19 @@ const Jobs = () => {
                             >
                               <Eye className="h-3.5 w-3.5" /> View Details
                             </Button>
-                            <Button
-                              size="sm"
-                              className="bg-gradient-primary text-primary-foreground gap-1.5 rounded-xl shadow-glow hover:shadow-glow px-5"
-                              onClick={() => handleApplyClick(job)}
-                            >
-                              <Send className="h-3.5 w-3.5" /> Apply Now
-                            </Button>
+                            {isJobExpired(job) ? (
+                              <Button size="sm" variant="outline" disabled className="gap-1.5 rounded-xl px-5" aria-disabled="true">
+                                Deadline passed
+                              </Button>
+                            ) : (
+                              <Button
+                                size="sm"
+                                className="bg-gradient-primary text-primary-foreground gap-1.5 rounded-xl shadow-glow hover:shadow-glow px-5"
+                                onClick={() => handleApplyClick(job)}
+                              >
+                                <Send className="h-3.5 w-3.5" aria-hidden="true" /> Apply Now
+                              </Button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -485,7 +595,7 @@ const Jobs = () => {
             </div>
           )}
 
-          {!isLoading && filtered.length === 0 && (
+          {!isLoading && !isError && filtered.length === 0 && (
             <div className="text-center py-20">
               <div className="inline-flex p-5 rounded-2xl bg-muted mb-5">
                 <Briefcase className="h-10 w-10 text-muted-foreground/40" />

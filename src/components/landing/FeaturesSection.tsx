@@ -6,23 +6,23 @@ import cvReviewImg from "@/assets/cv-review.jpg";
 const features = [
   {
     icon: ShieldCheck,
-    title: "Verified Vault",
-    description: "Curated, authenticated job openings from vetted employers worldwide. Zero ghost postings, zero scams.",
+    title: "Reviewed Job Listings",
+    description: "Job openings are reviewed before publishing, and listings that pass verification carry a Verified badge so you can check before you apply.",
     href: "/jobs",
     iconBg: "bg-primary/10",
     iconColor: "text-primary",
-    stat: "100%",
-    statLabel: "Verified",
+    stat: "Reviewed",
+    statLabel: "Before publishing",
   },
   {
     icon: FileSearch,
     title: "ATS Architect",
-    description: "Real-time CV analysis against job descriptions with predictive match scoring powered by AI.",
+    description: "CV analysis against job descriptions with keyword and match scoring to help you tailor each application.",
     href: "/cv-builder",
     iconBg: "bg-secondary/10",
     iconColor: "text-secondary",
-    stat: "95%",
-    statLabel: "Pass rate",
+    stat: "ATS",
+    statLabel: "Score reports",
   },
   {
     icon: Layout,
@@ -31,33 +31,33 @@ const features = [
     href: "/cv-builder",
     iconBg: "bg-success/10",
     iconColor: "text-success",
-    stat: "6+",
+    stat: "6",
     statLabel: "Templates",
   },
   {
     icon: GraduationCap,
     title: "Ready-to-Work Academy",
-    description: "Self-paced modules on communication, digital literacy, and EQ with verifiable TrustBadges.",
+    description: "Self-paced lessons on communication, digital literacy and workplace skills — 8 courses you can start today.",
     href: "/academy",
     iconBg: "bg-warning/10",
     iconColor: "text-warning",
-    stat: "50+",
+    stat: "8",
     statLabel: "Courses",
   },
   {
     icon: Briefcase,
     title: "Employer Portal",
-    description: "Post jobs, manage applications, and find top talent with an intuitive recruitment dashboard.",
+    description: "Post jobs and manage applications from pending through to hired in one recruitment dashboard.",
     href: "/employer",
     iconBg: "bg-destructive/8",
     iconColor: "text-destructive",
-    stat: "500+",
-    statLabel: "Employers",
+    stat: "Pipeline",
+    statLabel: "Applicant tracking",
   },
   {
     icon: BarChart3,
     title: "Career Dashboard",
-    description: "Track applications, monitor your readiness score, and get personalized career insights.",
+    description: "Track your applications and see where each one stands, from pending to hired.",
     href: "/dashboard",
     iconBg: "bg-primary/10",
     iconColor: "text-primary",
@@ -83,7 +83,7 @@ const FeaturesSection = () => (
           Everything You Need to <span className="text-gradient-primary">Get Hired</span>
         </h2>
         <p className="text-muted-foreground leading-relaxed text-lg">
-          From verified opportunities to ATS-ready CVs and employability training — all in one integrated ecosystem.
+          From reviewed job listings to ATS-ready CVs and employability training — all in one place.
         </p>
       </motion.div>
 

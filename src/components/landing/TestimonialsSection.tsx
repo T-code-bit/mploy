@@ -35,10 +35,10 @@ const TestimonialsSection = () => {
             <span className="text-xs font-semibold text-secondary uppercase tracking-wider">Reviews</span>
           </div>
           <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-foreground mb-5 tracking-tight">
-            Loved by <span className="text-gradient-accent">Job Seekers</span> Worldwide
+            Stories from <span className="text-gradient-accent">Job Seekers</span>
           </h2>
           <p className="text-muted-foreground text-lg">
-            Real stories, verified by our team before they appear here.
+            Stories submitted by community members and reviewed by our team before they appear here.
           </p>
         </motion.div>
 

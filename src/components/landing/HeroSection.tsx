@@ -37,14 +37,14 @@ const HeroSection = () => (
           </h1>
 
           <p className="text-lg text-primary-foreground/60 max-w-xl mb-10 leading-relaxed">
-            Verified job listings. ATS-optimized CVs. Employability training.
-            M-Ploy is Kenya's trusted bridge between you and your next career move.
+            Job listings reviewed before publishing. ATS-optimized CVs. Employability training.
+            M-Ploy is a Kenyan bridge between you and your next career move.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-3 mb-12">
             <Link to="/jobs" className="w-full sm:w-auto">
               <Button size="lg" className="w-full bg-gradient-accent text-secondary-foreground font-semibold px-8 rounded-xl shadow-glow-accent hover:shadow-glow-accent transition-shadow h-13 text-base sm:w-auto">
-                Find Verified Jobs
+                Browse Jobs
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </Link>
@@ -68,12 +68,12 @@ const HeroSection = () => (
             <div className="h-4 w-px bg-primary-foreground/15" />
             <div className="flex items-center gap-2">
               <Users className="h-4 w-4" />
-              <span className="text-xs font-medium">10K+ Users</span>
+              <span className="text-xs font-medium">Listings reviewed before publishing</span>
             </div>
             <div className="h-4 w-px bg-primary-foreground/15" />
             <div className="flex items-center gap-2">
               <TrendingUp className="h-4 w-4" />
-              <span className="text-xs font-medium">95% ATS Rate</span>
+              <span className="text-xs font-medium">ATS CV scoring</span>
             </div>
           </motion.div>
         </motion.div>
@@ -106,8 +106,8 @@ const HeroSection = () => (
               <ShieldCheck className="h-5 w-5 text-primary-foreground/80" />
             </div>
             <div>
-              <p className="font-display text-2xl font-bold text-primary-foreground">100%</p>
-              <p className="text-xs text-primary-foreground/50">Verified Jobs</p>
+              <p className="font-display text-2xl font-bold text-primary-foreground">Reviewed</p>
+              <p className="text-xs text-primary-foreground/50">Listings checked before publishing; verified ones carry a badge</p>
             </div>
           </motion.div>
 
@@ -121,8 +121,8 @@ const HeroSection = () => (
               <FileCheck className="h-5 w-5 text-primary-foreground/80" />
             </div>
             <div>
-              <p className="font-display text-2xl font-bold text-primary-foreground">95%</p>
-              <p className="text-xs text-primary-foreground/50">ATS Pass Rate</p>
+              <p className="font-display text-2xl font-bold text-primary-foreground">ATS</p>
+              <p className="text-xs text-primary-foreground/50">CV score reports on Premium</p>
             </div>
           </motion.div>
 
@@ -136,7 +136,7 @@ const HeroSection = () => (
               <GraduationCap className="h-5 w-5 text-primary-foreground/80" />
             </div>
             <div>
-              <p className="font-display text-2xl font-bold text-primary-foreground">50+</p>
+              <p className="font-display text-2xl font-bold text-primary-foreground">8</p>
               <p className="text-xs text-primary-foreground/50">Academy Courses</p>
             </div>
           </motion.div>

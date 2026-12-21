@@ -23,7 +23,7 @@ import { formatExactDateTime } from "@/lib/date-time";
 import { toast } from "sonner";
 
 const Dashboard = () => {
-  usePageTitle("Dashboard");
+  usePageTitle("Dashboard", { description: "Track your M-Ploy applications and subscription.", path: "/dashboard" });
   const { user, profile, userRole, subscriptionTier, subscriptionEnd, refreshSubscription } = useAuth();
   const queryClient = useQueryClient();
   const [portalLoading, setPortalLoading] = useState(false);

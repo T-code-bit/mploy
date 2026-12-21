@@ -14,7 +14,7 @@ const sections = [
   },
   {
     title: "3. Information Sharing",
-    content: `We do not sell your personal data. We may share your information with:\n• Employers — only when you actively apply for a job listing\n• Service providers — trusted third parties who help us operate our platform (hosting, analytics, email)\n• Legal authorities — when required by law or to protect our rights\n\nAll third-party providers are bound by data processing agreements.`,
+    content: `We do not sell your personal data. We may share your information with:\n• Employers — only when you actively apply for a job listing\n• Service providers (processors) — trusted third parties who process data only on our instructions, listed below\n• Legal authorities — when required by law or to protect our rights\n\nOur processors include:\n• Supabase — database, authentication, file storage and hosting of platform data\n• Paystack — payment processing for subscriptions (we do not store full card details)\n• Resend — transactional and notification email delivery\n• Google — sign-in, reCAPTCHA bot protection, YouTube video embeds and, with your consent, Google AdSense advertising\n• AI providers (such as Google Gemini, and OpenAI where enabled) — powering AI features such as the Career Coach and CV tools; prompts you submit to those features are sent to the provider to generate a response\n\nMarketplace sellers receive the enquiry messages buyers send them. Seller contact phone numbers are not published and are visible only to the seller and M-Ploy admins.\n\nAll third-party providers are bound by data processing agreements.`,
   },
   {
     title: "4. Data Security",
@@ -22,7 +22,7 @@ const sections = [
   },
   {
     title: "5. Your Rights",
-    content: `Depending on your location, you may have the right to:\n• Access the personal data we hold about you\n• Request correction of inaccurate data\n• Request deletion of your data ("right to be forgotten")\n• Object to or restrict certain processing\n• Data portability — receive your data in a structured format\n• Withdraw consent at any time\n\nTo exercise these rights, contact us at mploykenya@gmail.com.`,
+    content: `Depending on your location, you may have the right to:\n• Access the personal data we hold about you\n• Request correction of inaccurate data\n• Request deletion of your data ("right to be forgotten")\n• Object to or restrict certain processing\n• Data portability — receive your data in a structured format\n• Withdraw consent at any time\n\nTo exercise these rights, contact us at info@go-mploy.com.`,
   },
   {
     title: "6. Cookies & Tracking",
@@ -34,7 +34,7 @@ const sections = [
   },
   {
     title: "8. Children's Privacy",
-    content: `M-Ploy is not intended for users under the age of 16. We do not knowingly collect personal information from children. If we become aware that we have collected data from a child, we will delete it promptly.`,
+    content: `M-Ploy accounts are for users aged 16 and over. The one exception is the Kids Hub, a children's learning area that works only inside a parent or legal guardian's account; children never hold their own accounts and cannot message other users or sellers.\n\nParental consent: a child profile can be created only by a signed-in parent or guardian, whose consent is the lawful basis for processing the child's data under the Kenya Data Protection Act, 2019.\n\nMinimal child data: for each child we store only a display name chosen by the parent, the child's age (used to set the learning level), an avatar choice, and learning progress such as modules completed, quiz scores and attempts. We do not collect children's email addresses, phone numbers, photos, precise location or school records, and we do not sell children's data or use it for targeted advertising.\n\nRetention and rights: child data is kept only while the parent account and child profile exist. A parent or guardian may access, correct or delete their child's data at any time — deleting the child profile removes the child's learning data — or contact us at info@go-mploy.com to exercise data-protection rights on the child's behalf. If we become aware that a child has created an account outside the Kids Hub without parental consent, we will delete it promptly.`,
   },
   {
     title: "9. Changes to This Policy",
@@ -42,7 +42,7 @@ const sections = [
   },
   {
     title: "10. Contact Us",
-    content: `If you have questions about this privacy policy or your data, please contact us:\n\nEmail: mploykenya@gmail.com\nAddress: M-Ploy Headquarters, Nairobi, Kenya\nPhone: +254 793 264 418`,
+    content: `If you have questions about this privacy policy or your data, please contact us:\n\nEmail: info@go-mploy.com\nAddress: M-Ploy Headquarters, Nairobi, Kenya\nPhone: +254 793 264 418`,
   },
 ];
 
@@ -55,7 +55,7 @@ const Privacy = () => {
       <div className="container mx-auto px-4 max-w-3xl">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-12">
           <h1 className="font-display text-4xl font-bold text-foreground tracking-tight mb-3">Privacy Policy</h1>
-          <p className="text-muted-foreground">Last updated: March 2026</p>
+          <p className="text-muted-foreground">Last updated: 21 December 2026</p>
           <p className="text-muted-foreground mt-4 leading-relaxed">
             At M-Ploy, your privacy matters. This policy explains how we collect, use, and protect your personal information when you use our platform.
           </p>

@@ -13,7 +13,7 @@ const steps = [
     icon: Search,
     step: "02",
     title: "Discover Opportunities",
-    description: "Browse verified job listings from trusted employers across the globe.",
+    description: "Browse job listings reviewed before publishing; verified listings carry a badge.",
   },
   {
     icon: FileText,

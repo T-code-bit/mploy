@@ -2,20 +2,20 @@ import { motion } from "framer-motion";
 import { CheckCircle, Briefcase, GraduationCap, Target } from "lucide-react";
 
 const jobSeekerBenefits = [
-  "Access to 100% verified job opportunities",
-  "Increased chances of passing ATS filters",
+  "Job listings reviewed before publishing, with Verified badges",
+  "ATS-friendly CV templates and score reports",
   "Improved interview performance through Academy training",
   "Affordable career development tools",
-  "LinkedIn profile optimization guidance",
-  "Mock interview practice & career coaching",
+  "Application tracking from pending to hired",
+  "8 self-paced Academy courses",
 ];
 
 const employerBenefits = [
-  "Reduced recruitment time with pre-screened candidates",
-  "Access to job-ready, skill-tagged talent pool",
+  "One pipeline for every applicant",
+  "Applications with CVs and cover letters attached",
   "Improved hiring efficiency and quality",
   "Intuitive job posting & recruitment dashboard",
-  "Reduced employee turnover with better matches",
+  "Verified badge for listings that pass our checks",
   "Partnership options for universities & institutions",
 ];
 

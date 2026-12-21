@@ -7,6 +7,7 @@ import { Mail, MapPin, Phone, Send, MessageSquare, Loader2 } from "lucide-react"
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import GoogleReCaptcha from "@/components/GoogleReCaptcha";
+import { useCookieConsent } from "@/components/CookieConsent";
 
 const contactInfo = [
   { icon: Mail, label: "Email", value: "info@go-mploy.com", href: "mailto:info@go-mploy.com" },
@@ -18,6 +19,7 @@ const ContactSection = () => {
   const [formData, setFormData] = useState({ name: "", email: "", subject: "", message: "" });
   const [sending, setSending] = useState(false);
   const [captchaToken, setCaptchaToken] = useState("");
+  const { embeds, grant } = useCookieConsent();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -113,23 +115,35 @@ const ContactSection = () => {
           >
             <div className="grid sm:grid-cols-2 gap-4 mb-4">
               <div>
-                <label className="text-sm font-medium text-card-foreground mb-1.5 block">Name *</label>
-                <Input placeholder="Your full name" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="rounded-xl h-11 border-border" />
+                <label htmlFor="contact-name" className="text-sm font-medium text-card-foreground mb-1.5 block">Name *</label>
+                <Input id="contact-name" autoComplete="name" required placeholder="Your full name" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="rounded-xl h-11 border-border" />
               </div>
               <div>
-                <label className="text-sm font-medium text-card-foreground mb-1.5 block">Email *</label>
-                <Input type="email" placeholder="you@example.com" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} className="rounded-xl h-11 border-border" />
+                <label htmlFor="contact-email" className="text-sm font-medium text-card-foreground mb-1.5 block">Email *</label>
+                <Input id="contact-email" type="email" autoComplete="email" required placeholder="you@example.com" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} className="rounded-xl h-11 border-border" />
               </div>
             </div>
             <div className="mb-4">
-              <label className="text-sm font-medium text-card-foreground mb-1.5 block">Subject</label>
-              <Input placeholder="What's this about?" value={formData.subject} onChange={(e) => setFormData({ ...formData, subject: e.target.value })} className="rounded-xl h-11 border-border" />
+              <label htmlFor="contact-subject" className="text-sm font-medium text-card-foreground mb-1.5 block">Subject</label>
+              <Input id="contact-subject" placeholder="What's this about?" value={formData.subject} onChange={(e) => setFormData({ ...formData, subject: e.target.value })} className="rounded-xl h-11 border-border" />
             </div>
             <div className="mb-6">
-              <label className="text-sm font-medium text-card-foreground mb-1.5 block">Message *</label>
-              <Textarea placeholder="Tell us more..." rows={5} value={formData.message} onChange={(e) => setFormData({ ...formData, message: e.target.value })} className="rounded-xl border-border resize-none" />
+              <label htmlFor="contact-message" className="text-sm font-medium text-card-foreground mb-1.5 block">Message *</label>
+              <Textarea id="contact-message" required placeholder="Tell us more..." rows={5} value={formData.message} onChange={(e) => setFormData({ ...formData, message: e.target.value })} className="rounded-xl border-border resize-none" />
             </div>
-            <GoogleReCaptcha onVerify={setCaptchaToken} onExpire={() => setCaptchaToken("")} />
+            {embeds ? (
+              <GoogleReCaptcha onVerify={setCaptchaToken} onExpire={() => setCaptchaToken("")} />
+            ) : (
+              <div className="mb-4 rounded-xl border border-dashed border-border p-4 text-center">
+                <p className="text-sm text-muted-foreground mb-3">
+                  The security check is provided by Google reCAPTCHA, which sets cookies.
+                  Allow embeds to load it, or email us at info@go-mploy.com instead.
+                </p>
+                <Button type="button" variant="outline" size="sm" className="rounded-xl" onClick={() => grant("preferences")}>
+                  Allow &amp; load security check
+                </Button>
+              </div>
+            )}
             <Button type="submit" disabled={sending || !captchaToken} className="w-full bg-gradient-primary text-primary-foreground rounded-xl h-12 font-semibold text-base shadow-glow hover:shadow-glow">
               {sending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Sending...</> : <>Send Message <Send className="ml-2 h-4 w-4" /></>}
             </Button>

@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { User } from "@supabase/supabase-js";
-import { useSignIn, useSignUp, useClerk } from "@clerk/clerk-react";
 import { supabase, supabaseAnonKey, supabaseUrl } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -10,31 +9,29 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Briefcase, GraduationCap, ArrowRight, Shield, KeyRound } from "lucide-react";
 import { toast } from "sonner";
-import { Link } from "react-router-dom";
-
 import { motion } from "framer-motion";
 import mployLogo from "@/assets/mploy-logo.png";
 import usePageTitle from "@/hooks/usePageTitle";
 
-// One single auth path on every deployment domain: native Supabase auth.
-// Clerk is kept imported for the legacy callback route but is no longer used
-// for sign in or sign up.
-const clerkEnabled = false;
+const RETURN_TO_KEY = "mploy-auth-return-to";
 
-
+/** Only same-site paths are honoured as post-login destinations. */
+const safeReturnTo = (value: unknown): string | null => {
+  if (typeof value !== "string") return null;
+  if (!value.startsWith("/") || value.startsWith("//") || value.startsWith("/auth")) return null;
+  return value;
+};
 
 const Auth = () => {
-  usePageTitle("Sign In");
+  usePageTitle("Sign In", {
+    description: "Sign in or create your M-Ploy account to apply for jobs, build your CV and track applications.",
+    path: "/auth",
+  });
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, userRole, loading: authLoading } = useAuth();
-  const clerk = useClerk();
-  const { isLoaded: signInLoaded, signIn, setActive: setSignInActive } = useSignIn();
-  const { isLoaded: signUpLoaded, signUp, setActive: setSignUpActive } = useSignUp();
-  const [pendingVerification, setPendingVerification] = useState(false);
-  const [resetPending, setResetPending] = useState(false);
-  const [newPassword, setNewPassword] = useState("");
-  const [verificationCode, setVerificationCode] = useState("");
   const [loading, setLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState<"login" | "signup">("login");
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [loginEmployerCode, setLoginEmployerCode] = useState("");
@@ -44,10 +41,15 @@ const Auth = () => {
   const [signupName, setSignupName] = useState("");
   const [signupRole, setSignupRole] = useState<"job_seeker" | "employer">("job_seeker");
   const [signupEmployerCode, setSignupEmployerCode] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [loginRole, setLoginRole] = useState<"job_seeker" | "employer" | "admin">("job_seeker");
   const [customGoogleConfigured, setCustomGoogleConfigured] = useState(false);
   const [processingGoogleCallback, setProcessingGoogleCallback] = useState(false);
-  const clerkBridgeStarted = useRef(false);
+
+  const returnTo =
+    safeReturnTo((location.state as { from?: unknown } | null)?.from) ??
+    safeReturnTo(new URLSearchParams(location.search).get("redirect")) ??
+    safeReturnTo(sessionStorage.getItem(RETURN_TO_KEY));
 
   const routeForRole = (role?: string | null) => {
     if (role === "admin") return "/admin";
@@ -55,12 +57,9 @@ const Auth = () => {
     return "/dashboard";
   };
 
-  const cleanEmail = (email: string) => email.trim().toLowerCase();
+  const destinationFor = (role?: string | null) => returnTo ?? routeForRole(role);
 
-  const roleFromMetadata = (authUser?: User | null): "job_seeker" | "employer" | "admin" => {
-    const role = authUser?.user_metadata?.role;
-    return role === "employer" || role === "admin" ? role : "job_seeker";
-  };
+  const cleanEmail = (email: string) => email.trim().toLowerCase();
 
   const displayNameFor = (authUser?: User | null, fallback?: string) =>
     authUser?.user_metadata?.full_name ||
@@ -105,7 +104,7 @@ const Auth = () => {
     fetch(`${supabaseUrl}/functions/v1/google-auth?action=status`, {
       headers: { apikey: supabaseAnonKey },
     })
-      .then((response) => response.ok ? response.json() : null)
+      .then((response) => (response.ok ? response.json() : null))
       .then((result) => setCustomGoogleConfigured(Boolean(result?.configured)))
       .catch(() => setCustomGoogleConfigured(false));
   }, []);
@@ -125,7 +124,8 @@ const Auth = () => {
     const tokenType = params.get("google_token_type") === "signup" ? "signup" : "magiclink";
     setProcessingGoogleCallback(true);
     setLoading(true);
-    supabase.auth.verifyOtp({ token_hash: tokenHash!, type: tokenType })
+    supabase.auth
+      .verifyOtp({ token_hash: tokenHash!, type: tokenType })
       .then(({ error }) => {
         if (error) throw error;
         toast.success("Signed in securely with Google");
@@ -137,45 +137,22 @@ const Auth = () => {
       });
   }, []);
 
+  // Once the session and the authoritative role (user_roles) are known,
+  // send the user where they were headed, or to their role home.
   useEffect(() => {
-    if (!authLoading && user) {
-      navigate(routeForRole(userRole || roleFromMetadata(user)), { replace: true });
+    if (!authLoading && user && userRole) {
+      sessionStorage.removeItem(RETURN_TO_KEY);
+      navigate(userRole === "admin" ? "/admin" : destinationFor(userRole), { replace: true });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading, navigate, user, userRole]);
-
-  // Exchange a verified Clerk session for a platform session
-  const bridgeClerkSession = async (opts?: { fullName?: string; role?: string }) => {
-    const token = await clerk.session?.getToken();
-    if (!token) throw new Error("Could not read your Clerk session. Please try again.");
-    const { data, error } = await supabase.functions.invoke("clerk-session", {
-      body: { token, fullName: opts?.fullName, role: opts?.role },
-    });
-    if (error || data?.error) throw new Error(data?.error || error?.message || "Could not link your account");
-    await setSessionFromResponse(data);
-    return data;
-  };
-
-  useEffect(() => {
-    if (!clerkEnabled || user || !clerk.loaded || !clerk.session || clerkBridgeStarted.current) return;
-    clerkBridgeStarted.current = true;
-    bridgeClerkSession({ role: loginRole })
-      .then((data) => {
-        toast.success(`Welcome, ${displayNameFor(data.user)}!`);
-        navigate(routeForRole(data.role || loginRole), { replace: true });
-      })
-      .catch((error) => {
-        clerkBridgeStarted.current = false;
-        toast.error(friendlyAuthError(error instanceof Error ? error.message : String(error)));
-      });
-  }, [clerk.loaded, clerk.session, loginRole, navigate, user]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-
-    if (loginRole === "admin") {
-      try {
-        clearLocalSupabaseSession();
+    try {
+      clearLocalSupabaseSession();
+      if (loginRole === "admin") {
         const { data, error } = await supabase.functions.invoke("admin-access-login", {
           body: { code: adminCode.trim() },
         });
@@ -183,164 +160,78 @@ const Auth = () => {
         await setSessionFromResponse(data);
         toast.success("Welcome, Administrator");
         navigate("/admin", { replace: true });
-      } catch (err: any) {
-        console.error("Admin auth error:", err);
-        const errorMsg = err?.message || err || "Admin login failed";
-        toast.error(String(errorMsg));
+        return;
       }
-      setLoading(false);
-      return;
-    }
-
-    if (!clerkEnabled) {
-      try {
-        clearLocalSupabaseSession();
-        if (loginRole === "employer") {
-          const { data, error } = await supabase.functions.invoke("account-auth", {
-            body: { action: "login", email: cleanEmail(loginEmail), password: loginPassword, role: "employer", employerCode: loginEmployerCode },
-          });
-          if (error || data?.error) throw new Error(data?.error || error?.message || "Employer login failed");
-          await setSessionFromResponse(data);
-          toast.success(`Welcome, ${displayNameFor(data.user)}!`);
-          navigate(routeForRole(data.role));
-          setLoading(false);
-          return;
-        }
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: cleanEmail(loginEmail),
-          password: loginPassword,
+      if (loginRole === "employer") {
+        const { data, error } = await supabase.functions.invoke("account-auth", {
+          body: { action: "login", email: cleanEmail(loginEmail), password: loginPassword, role: "employer", employerCode: loginEmployerCode },
         });
-        if (error) throw error;
-        const role = roleFromMetadata(data.user);
+        if (error || data?.error) throw new Error(data?.error || error?.message || "Employer login failed");
+        await setSessionFromResponse(data);
         toast.success(`Welcome, ${displayNameFor(data.user)}!`);
-        navigate(routeForRole(role));
-      } catch (err: any) {
-        toast.error(friendlyAuthError(err?.message));
+        navigate(destinationFor(data.role));
+        return;
       }
-      setLoading(false);
-      return;
-    }
-
-    try {
-
-
-
-      if (!signInLoaded || !signIn) throw new Error("Sign in is still loading, please wait a moment.");
-      clearLocalSupabaseSession();
-      await clerk.signOut().catch(() => undefined);
-
-      const attempt = await signIn.create({
-        identifier: cleanEmail(loginEmail),
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: cleanEmail(loginEmail),
         password: loginPassword,
       });
-      if (attempt.status !== "complete") {
-        throw new Error("Additional verification is required. Please check your email.");
-      }
-      await setSignInActive({ session: attempt.createdSessionId });
-
-      const data = await bridgeClerkSession({ role: loginRole });
+      if (error) throw error;
       toast.success(`Welcome, ${displayNameFor(data.user)}!`);
-      navigate(routeForRole(data.role || loginRole));
+      // Role is resolved from user_roles by AuthContext; the effect above
+      // performs the final redirect (honouring any return-to destination).
     } catch (err: any) {
-      toast.error(friendlyAuthError(err?.errors?.[0]?.longMessage || err?.message));
+      toast.error(friendlyAuthError(err?.message));
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!acceptedTerms) {
+      toast.error("Please accept the Terms and Privacy Policy to create an account.");
+      return;
+    }
     if (signupPassword.length < 8) {
       toast.error("Password must be at least 8 characters");
       return;
     }
     setLoading(true);
-
-    if (!clerkEnabled) {
-      try {
-        clearLocalSupabaseSession();
-        const fullName = signupName.trim();
-        if (signupRole === "employer") {
-          const { data, error } = await supabase.functions.invoke("account-auth", {
-            body: { action: "signup", email: cleanEmail(signupEmail), password: signupPassword, fullName, role: "employer", employerCode: signupEmployerCode },
-          });
-          if (error || data?.error) throw new Error(data?.error || error?.message || "Employer sign-up failed");
-          await setSessionFromResponse(data);
-          toast.success(`Welcome, ${displayNameFor(data.user, fullName)}! Your account is ready.`);
-          navigate("/employer");
-          setLoading(false);
-          return;
-        }
-        const { data, error } = await supabase.auth.signUp({
-          email: cleanEmail(signupEmail),
-          password: signupPassword,
-          options: {
-            emailRedirectTo: window.location.origin,
-            data: { full_name: fullName, role: signupRole },
-          },
-        });
-        if (error) throw error;
-        if (!data.session) {
-          toast.success("Account created. Check your email to confirm, then sign in.");
-        } else {
-          toast.success(`Welcome, ${displayNameFor(data.user, fullName)}! Your account is ready.`);
-          navigate(routeForRole(signupRole));
-        }
-      } catch (err: any) {
-        toast.error(friendlyAuthError(err?.message));
-      }
-      setLoading(false);
-      return;
-    }
-
     try {
-
-      if (!signUpLoaded || !signUp) throw new Error("Sign up is still loading, please wait a moment.");
       clearLocalSupabaseSession();
-      await clerk.signOut().catch(() => undefined);
-
       const fullName = signupName.trim();
-      const [firstName, ...rest] = fullName.split(" ");
-
-      const attempt = await signUp.create({
-        emailAddress: cleanEmail(signupEmail),
-        password: signupPassword,
-        firstName: firstName || undefined,
-        lastName: rest.join(" ") || undefined,
-      });
-
-      if (attempt.status === "complete") {
-        await setSignUpActive({ session: attempt.createdSessionId });
-        const data = await bridgeClerkSession({ fullName, role: signupRole });
+      if (signupRole === "employer") {
+        const { data, error } = await supabase.functions.invoke("account-auth", {
+          body: { action: "signup", email: cleanEmail(signupEmail), password: signupPassword, fullName, role: "employer", employerCode: signupEmployerCode },
+        });
+        if (error || data?.error) throw new Error(data?.error || error?.message || "Employer sign-up failed");
+        await setSessionFromResponse(data);
         toast.success(`Welcome, ${displayNameFor(data.user, fullName)}! Your account is ready.`);
-        navigate(routeForRole(data.role || signupRole));
+        navigate(destinationFor(data.role));
+        return;
+      }
+      const { data, error } = await supabase.auth.signUp({
+        email: cleanEmail(signupEmail),
+        password: signupPassword,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth`,
+          // Display name only. Roles are assigned server-side in user_roles;
+          // never send a role in user-editable metadata.
+          data: { full_name: fullName },
+        },
+      });
+      if (error) throw error;
+      if (!data.session) {
+        toast.success("Account created. Check your email to confirm, then sign in.");
       } else {
-        await signUp.prepareEmailAddressVerification({ strategy: "email_code" });
-        setPendingVerification(true);
-        toast.success("We sent a verification code to your email.");
+        toast.success(`Welcome, ${displayNameFor(data.user, fullName)}! Your account is ready.`);
       }
     } catch (err: any) {
-      toast.error(friendlyAuthError(err?.errors?.[0]?.longMessage || err?.message));
+      toast.error(friendlyAuthError(err?.message));
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
-  };
-
-  const handleVerifyCode = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    try {
-      if (!signUpLoaded || !signUp) throw new Error("Sign up is still loading.");
-      const attempt = await signUp.attemptEmailAddressVerification({ code: verificationCode.trim() });
-      if (attempt.status !== "complete") throw new Error("That code was not accepted. Please try again.");
-      await setSignUpActive({ session: attempt.createdSessionId });
-      const fullName = signupName.trim();
-      const data = await bridgeClerkSession({ fullName, role: signupRole });
-      setPendingVerification(false);
-      toast.success(`Welcome, ${displayNameFor(data.user, fullName)}! Your account is ready.`);
-      navigate(routeForRole(data.role || signupRole));
-    } catch (err: any) {
-      toast.error(friendlyAuthError(err?.errors?.[0]?.longMessage || err?.message));
-    }
-    setLoading(false);
   };
 
   const handleForgotPassword = async () => {
@@ -349,91 +240,43 @@ const Auth = () => {
       return;
     }
     setLoading(true);
-
-    if (!clerkEnabled) {
-      try {
-        const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail(loginEmail), {
-          redirectTo: `${window.location.origin}/reset-password`,
-        });
-        if (error) throw error;
-        toast.success("Password reset link sent. Check your email.");
-      } catch (err: any) {
-        toast.error(friendlyAuthError(err?.message));
-      }
-      setLoading(false);
-      return;
-    }
-
     try {
-
-      if (!signInLoaded || !signIn) throw new Error("Sign in is still loading.");
-      await signIn.create({ strategy: "reset_password_email_code", identifier: cleanEmail(loginEmail) });
-      setResetPending(true);
-      toast.success("We sent a password reset code to your email.");
-    } catch (err: any) {
-      toast.error(friendlyAuthError(err?.errors?.[0]?.longMessage || err?.message));
-    }
-    setLoading(false);
-  };
-
-  const handleResetPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (newPassword.length < 8) {
-      toast.error("Password must be at least 8 characters");
-      return;
-    }
-    setLoading(true);
-    try {
-      if (!signInLoaded || !signIn) throw new Error("Sign in is still loading.");
-      const attempt = await signIn.attemptFirstFactor({
-        strategy: "reset_password_email_code",
-        code: verificationCode.trim(),
-        password: newPassword,
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail(loginEmail), {
+        redirectTo: `${window.location.origin}/reset-password`,
       });
-      if (attempt.status !== "complete") throw new Error("Could not reset your password. Please try again.");
-      await setSignInActive({ session: attempt.createdSessionId });
-      const data = await bridgeClerkSession({});
-      setResetPending(false);
-      setVerificationCode("");
-      setNewPassword("");
-      toast.success("Password updated. You are signed in.");
-      navigate(routeForRole(data.role));
+      if (error) throw error;
+      toast.success("Password reset link sent. Check your email.");
     } catch (err: any) {
-      toast.error(friendlyAuthError(err?.errors?.[0]?.longMessage || err?.message));
+      toast.error(friendlyAuthError(err?.message));
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const handleGoogleAuth = async () => {
+    if (activeTab === "signup" && !acceptedTerms) {
+      toast.error("Please accept the Terms and Privacy Policy to create an account.");
+      return;
+    }
     setLoading(true);
     try {
-      if (clerkEnabled) {
-        if (!signInLoaded || !signIn) throw new Error("Google sign in is still loading. Please try again.");
-        await signIn.authenticateWithRedirect({
-          strategy: "oauth_google",
-          redirectUrl: "/sso-callback",
-          redirectUrlComplete: "/auth",
-        });
-        return;
-      }
-
+      // Preserve the return-to destination across the OAuth round trip.
+      if (returnTo) sessionStorage.setItem(RETURN_TO_KEY, returnTo);
       if (customGoogleConfigured) {
         const startUrl = new URL(`${supabaseUrl}/functions/v1/google-auth`);
         startUrl.searchParams.set("redirect_origin", window.location.origin);
         window.location.assign(startUrl.toString());
         return;
       }
-
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: { redirectTo: `${window.location.origin}/auth`, queryParams: { prompt: "select_account" } },
       });
       if (error) throw error;
-      return;
     } catch (err: any) {
       toast.error(friendlyAuthError(err?.message));
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const GoogleButton = ({ label }: { label: string }) => (
@@ -461,15 +304,17 @@ const Auth = () => {
     </div>
   );
 
-
+  const roleButtonClass = (active: boolean) =>
+    `flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all duration-200 ${
+      active ? "border-primary bg-accent shadow-glow" : "border-border hover:border-muted-foreground/30 hover:bg-muted/50"
+    }`;
 
   return (
     <div className="min-h-screen bg-background flex">
       <div className="hidden lg:flex lg:w-1/2 bg-hero items-center justify-center p-12 relative overflow-hidden">
         <div className="absolute top-1/4 -left-20 w-[400px] h-[400px] rounded-full bg-primary/8 blur-[120px]" />
         <div className="absolute bottom-1/4 right-0 w-[300px] h-[300px] rounded-full bg-secondary/6 blur-[100px]" />
-        <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'radial-gradient(circle, #fff 1px, transparent 1px)', backgroundSize: '32px 32px' }} />
-
+        <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: "radial-gradient(circle, #fff 1px, transparent 1px)", backgroundSize: "32px 32px" }} />
         <div className="max-w-md text-center relative z-10">
           <Link to="/" className="inline-flex items-center gap-3 mb-10">
             <img src={mployLogo} alt="M-Ploy" className="h-12 w-12 rounded-xl" />
@@ -478,8 +323,9 @@ const Auth = () => {
           <h2 className="font-display text-3xl font-bold text-primary-foreground mb-4 tracking-tight">
             Your Career Journey Starts Here
           </h2>
-          <p className="text-primary-foreground/50 leading-relaxed">
-            Access verified jobs, build ATS-optimized CVs, and earn industry-recognized badges — all in one platform.
+          <p className="text-primary-foreground/60 leading-relaxed">
+            Browse reviewed job listings, build ATS-optimized CVs, and learn with the
+            Ready-to-Work Academy — all in one platform.
           </p>
         </div>
       </div>
@@ -497,65 +343,7 @@ const Auth = () => {
           </div>
 
           <div className="bg-card rounded-2xl border border-border p-4 shadow-md sm:p-8">
-            {pendingVerification || resetPending ? (
-              <form onSubmit={resetPending ? handleResetPassword : handleVerifyCode} className="space-y-4">
-                <div className="space-y-1">
-                  <h3 className="font-display text-xl font-bold text-foreground">
-                    {resetPending ? "Reset your password" : "Verify your email"}
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    Enter the 6-digit code we sent to{" "}
-                    {resetPending ? cleanEmail(loginEmail) : cleanEmail(signupEmail)}.
-                  </p>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="verify-code">Verification Code</Label>
-                  <Input
-                    id="verify-code"
-                    inputMode="numeric"
-                    placeholder="123456"
-                    className="rounded-xl h-11 tracking-[0.4em] text-center"
-                    value={verificationCode}
-                    onChange={(e) => setVerificationCode(e.target.value)}
-                    required
-                  />
-                </div>
-                {resetPending && (
-                  <div className="space-y-2">
-                    <Label htmlFor="new-password">New Password</Label>
-                    <Input
-                      id="new-password"
-                      type="password"
-                      placeholder="••••••••"
-                      className="rounded-xl h-11"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      required
-                    />
-                  </div>
-                )}
-                <Button
-                  type="submit"
-                  className="w-full bg-gradient-primary text-primary-foreground rounded-xl h-11 font-semibold"
-                  disabled={loading}
-                >
-                  {loading ? "Please wait..." : resetPending ? "Update Password" : "Verify & Continue"}
-                </Button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPendingVerification(false);
-                    setResetPending(false);
-                    setVerificationCode("");
-                  }}
-                  className="w-full text-center text-sm text-muted-foreground hover:underline"
-                >
-                  Back to sign in
-                </button>
-              </form>
-            ) : (
-            <Tabs defaultValue="login" className="space-y-6">
-
+            <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "login" | "signup")} className="space-y-6">
               <TabsList className="grid grid-cols-2 w-full rounded-xl h-11">
                 <TabsTrigger value="login" className="rounded-lg">Sign In</TabsTrigger>
                 <TabsTrigger value="signup" className="rounded-lg">Sign Up</TabsTrigger>
@@ -564,8 +352,8 @@ const Auth = () => {
               <TabsContent value="login">
                 <form onSubmit={handleLogin} className="space-y-4">
                   <div className="space-y-2">
-                    <Label>Sign in as</Label>
-                    <div className="grid grid-cols-3 gap-2">
+                    <Label id="login-role-label">Sign in as</Label>
+                    <div className="grid grid-cols-3 gap-2" role="group" aria-labelledby="login-role-label">
                       {[
                         { role: "job_seeker" as const, icon: GraduationCap, label: "Job Seeker" },
                         { role: "employer" as const, icon: Briefcase, label: "Employer" },
@@ -574,14 +362,11 @@ const Auth = () => {
                         <button
                           key={option.role}
                           type="button"
+                          aria-pressed={loginRole === option.role}
                           onClick={() => setLoginRole(option.role)}
-                          className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all duration-200 ${
-                            loginRole === option.role
-                              ? "border-primary bg-accent shadow-glow"
-                              : "border-border hover:border-muted-foreground/30 hover:bg-muted/50"
-                          }`}
+                          className={roleButtonClass(loginRole === option.role)}
                         >
-                          <option.icon className={`h-5 w-5 ${loginRole === option.role ? "text-primary" : "text-muted-foreground"}`} />
+                          <option.icon className={`h-5 w-5 ${loginRole === option.role ? "text-primary" : "text-muted-foreground"}`} aria-hidden="true" />
                           <span className={`text-xs font-medium ${loginRole === option.role ? "text-primary" : "text-muted-foreground"}`}>
                             {option.label}
                           </span>
@@ -592,69 +377,44 @@ const Auth = () => {
                       {loginRole === "admin"
                         ? "Enter the admin access code to sign in."
                         : loginRole === "employer"
-                        ? "Employers need the M-Ploy access code plus their email and password."
-                        : "Sign in with your registered email and password."}
+                          ? "Employers need the M-Ploy access code plus their email and password."
+                          : "Sign in with your registered email and password."}
                     </p>
                   </div>
                   {loginRole === "admin" ? (
                     <div className="space-y-2">
                       <Label htmlFor="admin-code">Admin Access Code</Label>
-                      <Input
-                        id="admin-code"
-                        type="password"
-                        placeholder="Enter admin access code"
-                        className="rounded-xl h-11"
-                        value={adminCode}
-                        onChange={(e) => setAdminCode(e.target.value)}
-                        required
-                      />
+                      <Input id="admin-code" type="password" autoComplete="off" placeholder="Enter admin access code" className="rounded-xl h-11" value={adminCode} onChange={(e) => setAdminCode(e.target.value)} required />
                     </div>
                   ) : (
                     <>
                       <div className="space-y-2">
                         <Label htmlFor="login-email">Email</Label>
-                        <Input id="login-email" type="email" placeholder="you@example.com" className="rounded-xl h-11" value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} required />
+                        <Input id="login-email" type="email" autoComplete="email" placeholder="you@example.com" className="rounded-xl h-11" value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} required />
                       </div>
                       <div className="space-y-2">
                         <Label htmlFor="login-password">Password</Label>
-                        <Input id="login-password" type="password" placeholder="••••••••" className="rounded-xl h-11" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} required />
+                        <Input id="login-password" type="password" autoComplete="current-password" placeholder="••••••••" className="rounded-xl h-11" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} required />
                       </div>
                       {loginRole === "employer" && (
                         <div className="space-y-2">
                           <Label htmlFor="login-employer-code" className="flex items-center gap-1.5">
-                            <KeyRound className="h-3.5 w-3.5" /> Employer Access Code
+                            <KeyRound className="h-3.5 w-3.5" aria-hidden="true" /> Employer Access Code
                           </Label>
-                          <Input
-                            id="login-employer-code"
-                            type="password"
-                            placeholder="M-Ploy employer code"
-                            className="rounded-xl h-11"
-                            value={loginEmployerCode}
-                            onChange={(e) => setLoginEmployerCode(e.target.value)}
-                            required
-                          />
+                          <Input id="login-employer-code" type="password" autoComplete="off" placeholder="M-Ploy employer code" className="rounded-xl h-11" value={loginEmployerCode} onChange={(e) => setLoginEmployerCode(e.target.value)} required />
                         </div>
                       )}
                     </>
                   )}
-                  <Button
-                    type="submit"
-                    className="w-full bg-gradient-primary text-primary-foreground rounded-xl h-11 font-semibold"
-                    disabled={loading}
-                  >
+                  <Button type="submit" className="w-full bg-gradient-primary text-primary-foreground rounded-xl h-11 font-semibold" disabled={loading}>
                     {loading ? "Signing in..." : "Sign In"}
-                    {!loading && <ArrowRight className="ml-2 h-4 w-4" />}
+                    {!loading && <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />}
                   </Button>
                   {loginRole !== "admin" && (
-                    <button
-                      type="button"
-                      onClick={handleForgotPassword}
-                      className="w-full text-center text-sm text-primary hover:underline pt-1"
-                    >
+                    <button type="button" onClick={handleForgotPassword} className="w-full text-center text-sm text-primary hover:underline pt-1">
                       Forgot your password?
                     </button>
                   )}
-
                   {loginRole !== "admin" && <GoogleButton label="Continue with Google" />}
                 </form>
               </TabsContent>
@@ -663,20 +423,20 @@ const Auth = () => {
                 <form onSubmit={handleSignup} className="space-y-4">
                   <div className="space-y-2">
                     <Label htmlFor="signup-name">Full Name</Label>
-                    <Input id="signup-name" placeholder="John Doe" className="rounded-xl h-11" value={signupName} onChange={(e) => setSignupName(e.target.value)} required />
+                    <Input id="signup-name" autoComplete="name" placeholder="John Doe" className="rounded-xl h-11" value={signupName} onChange={(e) => setSignupName(e.target.value)} required />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="signup-email">Email</Label>
-                    <Input id="signup-email" type="email" placeholder="you@example.com" className="rounded-xl h-11" value={signupEmail} onChange={(e) => setSignupEmail(e.target.value)} required />
+                    <Input id="signup-email" type="email" autoComplete="email" placeholder="you@example.com" className="rounded-xl h-11" value={signupEmail} onChange={(e) => setSignupEmail(e.target.value)} required />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="signup-password">Password</Label>
-                    <Input id="signup-password" type="password" placeholder="••••••••" className="rounded-xl h-11" value={signupPassword} onChange={(e) => setSignupPassword(e.target.value)} required />
+                    <Input id="signup-password" type="password" autoComplete="new-password" placeholder="At least 8 characters" className="rounded-xl h-11" value={signupPassword} onChange={(e) => setSignupPassword(e.target.value)} required />
                   </div>
 
                   <div className="space-y-2">
-                    <Label>I am a...</Label>
-                    <div className="grid grid-cols-2 gap-2">
+                    <Label id="signup-role-label">I am a...</Label>
+                    <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby="signup-role-label">
                       {[
                         { role: "job_seeker" as const, icon: GraduationCap, label: "Job Seeker" },
                         { role: "employer" as const, icon: Briefcase, label: "Employer" },
@@ -684,14 +444,11 @@ const Auth = () => {
                         <button
                           key={option.role}
                           type="button"
+                          aria-pressed={signupRole === option.role}
                           onClick={() => setSignupRole(option.role)}
-                          className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all duration-200 ${
-                            signupRole === option.role
-                              ? "border-primary bg-accent shadow-glow"
-                              : "border-border hover:border-muted-foreground/30 hover:bg-muted/50"
-                          }`}
+                          className={roleButtonClass(signupRole === option.role)}
                         >
-                          <option.icon className={`h-5 w-5 ${signupRole === option.role ? "text-primary" : "text-muted-foreground"}`} />
+                          <option.icon className={`h-5 w-5 ${signupRole === option.role ? "text-primary" : "text-muted-foreground"}`} aria-hidden="true" />
                           <span className={`text-xs font-medium ${signupRole === option.role ? "text-primary" : "text-muted-foreground"}`}>
                             {option.label}
                           </span>
@@ -703,35 +460,42 @@ const Auth = () => {
                   {signupRole === "employer" && (
                     <div className="space-y-2">
                       <Label htmlFor="signup-employer-code" className="flex items-center gap-1.5">
-                        <KeyRound className="h-3.5 w-3.5" /> Employer Access Code
+                        <KeyRound className="h-3.5 w-3.5" aria-hidden="true" /> Employer Access Code
                       </Label>
-                      <Input
-                        id="signup-employer-code"
-                        type="password"
-                        placeholder="Enter M-Ploy employer code"
-                        className="rounded-xl h-11"
-                        value={signupEmployerCode}
-                        onChange={(e) => setSignupEmployerCode(e.target.value)}
-                        required
-                      />
+                      <Input id="signup-employer-code" type="password" autoComplete="off" placeholder="Enter M-Ploy employer code" className="rounded-xl h-11" value={signupEmployerCode} onChange={(e) => setSignupEmployerCode(e.target.value)} required />
                       <p className="text-[11px] text-muted-foreground">
                         Employer signups require a verified access code from M-Ploy to prevent fraudulent postings.
                       </p>
                     </div>
                   )}
 
-                  <Button type="submit" className="w-full bg-gradient-primary text-primary-foreground rounded-xl h-11 font-semibold" disabled={loading}>
+                  <div className="flex items-start gap-2.5">
+                    <input
+                      id="signup-terms"
+                      type="checkbox"
+                      checked={acceptedTerms}
+                      onChange={(e) => setAcceptedTerms(e.target.checked)}
+                      required
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+                    />
+                    <Label htmlFor="signup-terms" className="text-xs leading-relaxed text-muted-foreground font-normal">
+                      I confirm I am 16 or older and I agree to the{" "}
+                      <Link to="/terms" className="text-primary hover:underline">Terms of Service</Link>{" "}
+                      and{" "}
+                      <Link to="/privacy" className="text-primary hover:underline">Privacy Policy</Link>.
+                      Accounts are for adults; younger learners use M-Ploy Kids with a parent or guardian.
+                    </Label>
+                  </div>
+
+                  <Button type="submit" className="w-full bg-gradient-primary text-primary-foreground rounded-xl h-11 font-semibold" disabled={loading || !acceptedTerms}>
                     {loading ? "Creating account..." : "Create Account"}
-                    {!loading && <ArrowRight className="ml-2 h-4 w-4" />}
                   </Button>
 
                   {signupRole !== "employer" && <GoogleButton label="Sign up with Google" />}
                 </form>
               </TabsContent>
             </Tabs>
-            )}
           </div>
-
         </motion.div>
       </div>
     </div>

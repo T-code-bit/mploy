@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Menu, X, LogOut, ChevronDown, Home, Briefcase, FileText, GraduationCap, LayoutDashboard, Building2, Info, Shield, Scale, Cookie } from "lucide-react";
+import { Menu, X, LogOut, ChevronDown, Home, Briefcase, FileText, GraduationCap, LayoutDashboard, Building2, Info, Shield, Scale, Cookie, Sparkles, Store } from "lucide-react";
 import mployLogo from "@/assets/mploy-logo.png";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
@@ -24,6 +24,8 @@ const Navbar = () => {
     { label: "Jobs", href: "/jobs", icon: Briefcase },
     { label: "CV Builder", href: "/cv-builder", icon: FileText },
     { label: "Academy", href: "/academy", icon: GraduationCap },
+    { label: "Kids Hub", href: "/kids", icon: Sparkles },
+    { label: "Marketplace", href: "/shop", icon: Store },
     ...(user && userRole !== "admin" ? [{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard }] : []),
     ...(userRole === "employer" ? [{ label: "Employer Portal", href: "/employer", icon: Building2 }] : []),
     ...(userRole === "admin" ? [{ label: "Admin Console", href: "/admin", icon: Shield }] : []),
@@ -51,7 +53,7 @@ const Navbar = () => {
         </Link>
 
         {/* Desktop nav */}
-        <div className="hidden md:flex items-center gap-0.5 bg-muted/60 rounded-xl p-1">
+        <div className="hidden lg:flex items-center gap-0.5 bg-muted/60 rounded-xl p-1">
           {navLinks.map((link) => (
             <Link
               key={link.href}
@@ -75,7 +77,7 @@ const Navbar = () => {
         </div>
 
         {/* Desktop auth */}
-        <div className="hidden md:flex items-center gap-2">
+        <div className="hidden lg:flex items-center gap-2">
           {user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -116,7 +118,7 @@ const Navbar = () => {
 
         {/* Mobile toggle */}
         <button
-          className="md:hidden p-2 text-foreground rounded-lg hover:bg-muted transition-colors"
+          className="lg:hidden p-2 text-foreground rounded-lg hover:bg-muted transition-colors"
           onClick={() => setMobileOpen(!mobileOpen)}
         >
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -131,7 +133,7 @@ const Navbar = () => {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.25, ease: "easeInOut" }}
-            className="md:hidden bg-card/98 backdrop-blur-2xl border-b border-border overflow-hidden"
+            className="lg:hidden bg-card/98 backdrop-blur-2xl border-b border-border overflow-hidden"
           >
             <div className="container mx-auto px-5 py-5 flex flex-col gap-0.5 max-h-[calc(100dvh-4rem)] overflow-y-auto">
               {/* Primary navigation */}

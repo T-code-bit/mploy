@@ -10,7 +10,7 @@ const sections = [
   },
   {
     title: "2. Account Registration",
-    content: `To access certain features, you must create an account. You agree to:\n• Provide accurate and complete information\n• Maintain the security of your password\n• Notify us immediately of any unauthorized access\n• Be responsible for all activity under your account\n\nYou must be at least 16 years old to create an account.`,
+    content: `To access certain features, you must create an account. You agree to:\n• Provide accurate and complete information\n• Maintain the security of your password\n• Notify us immediately of any unauthorized access\n• Be responsible for all activity under your account\n\nYou must be at least 16 years old to create an account. Children under 16 may not create their own account; the Kids Hub is available only inside a parent or guardian's account, and the parent or guardian is responsible for supervising that use (see section 13).`,
   },
   {
     title: "3. User Conduct",
@@ -30,7 +30,7 @@ const sections = [
   },
   {
     title: "7. Payments & Subscriptions",
-    content: `Premium features require a paid subscription. By subscribing, you agree to:\n• Pay the fees as displayed at the time of purchase\n• Authorize recurring charges for subscription plans\n• Cancel at any time (effective at end of billing period)\n\nRefunds are provided within 14 days of initial purchase if you haven't substantially used premium features. All prices are in USD unless otherwise stated.`,
+    content: `Premium features require a paid subscription. By subscribing, you agree to:\n• Pay the fees as displayed at the time of purchase\n• Authorize recurring charges for subscription plans\n• Cancel at any time (effective at end of billing period)\n\nRefunds are provided within 14 days of initial purchase if you haven't substantially used premium features. Subscription prices are shown and charged in Kenyan shillings (KES). The only exception is the future marketplace seller fee described in section 14, which is stated in US dollars.`,
   },
   {
     title: "8. Intellectual Property",
@@ -49,7 +49,15 @@ const sections = [
     content: `These terms are governed by the laws of Kenya. Any disputes shall be resolved through arbitration in Nairobi, Kenya, unless otherwise required by local consumer protection laws.`,
   },
   {
-    title: "12. Contact",
+    title: "13. Kids Hub & Parental Consent",
+    content: `The Kids Hub is a learning area for children aged 4 to 18 that operates only under a parent or legal guardian's M-Ploy account. Children do not hold their own accounts.\n\nBy creating a child profile you confirm that you are the child's parent or legal guardian (or have their authority) and you consent, in line with the Kenya Data Protection Act, 2019, to us processing the minimal child data described in our Privacy Policy. You are responsible for supervising your child's use, for keeping your parent PIN confidential, and for the accuracy of the age you provide (it determines the learning level shown).\n\nYou may delete a child profile at any time from your account, which removes the child's learning data. We do not sell children's data, show targeted advertising to children, or allow children to message sellers or other users.`,
+  },
+  {
+    title: "14. Marketplace & Seller Terms",
+    content: `The Marketplace lets approved sellers list children's books and learning materials. M-Ploy provides the marketplace platform only; each sale is a contract between the buyer and the seller. Sellers are responsible for the accuracy of their listings, stock, pricing, fulfilment, delivery and refunds.\n\nSeller fees: selling is free during the launch period. M-Ploy plans to introduce a platform maintenance fee of $1 USD per month per seller account in future. No fee is charged at registration and no payment details are collected then. We will give sellers advance notice before any fee starts, and a seller who does not wish to pay may close their shop before the fee begins and owe nothing.\n\nListings and Kid-Safe badges: every listing must be approved by M-Ploy before it appears in the shop. A "Kid-Safe" badge is awarded only after M-Ploy admin verification; sellers may request verification but cannot certify their own listings. We may reject, unpublish or remove listings, and pause or suspend seller accounts, at our discretion.\n\nProhibited items include: anything illegal under Kenyan law; counterfeit or pirated books and materials; content that is sexual, violent, hateful or otherwise unsuitable for children; items that infringe intellectual-property rights; and anything that is not a book, learning material or related stationery. Sellers must not use buyer enquiries for spam or off-platform payment scams.\n\nBuyers contact sellers through marketplace enquiries. Seller phone numbers are not published. Buyers should agree price, delivery and payment directly with the seller and keep records of the transaction.`,
+  },
+  {
+    title: "15. Contact",
     content: `For questions about these terms:\n\nEmail: info@go-mploy.com\nAddress: M-Ploy Headquarters, Nairobi, Kenya\nPhone: +254 793 264 418`,
   },
 ];
@@ -63,7 +71,7 @@ const Terms = () => {
       <div className="container mx-auto px-4 max-w-3xl">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-12">
           <h1 className="font-display text-4xl font-bold text-foreground tracking-tight mb-3">Terms of Service</h1>
-          <p className="text-muted-foreground">Last updated: March 2026</p>
+          <p className="text-muted-foreground">Last updated: 21 December 2026</p>
           <p className="text-muted-foreground mt-4 leading-relaxed">
             Please read these terms carefully before using M-Ploy. They govern your access to and use of our platform, services, and features.
           </p>

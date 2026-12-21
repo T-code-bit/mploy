@@ -19,7 +19,7 @@ import BirthdayCelebration from "@/components/BirthdayCelebration";
 import SwipeHero from "@/components/SwipeHero";
 
 const Index = () => {
-  usePageTitle("");
+  usePageTitle("", { description: "M-Ploy is a Kenyan career platform: job listings reviewed before publishing, an ATS CV builder, application tracking, employer tools, the Ready-to-Work Academy, M-Ploy Kids and a marketplace.", path: "/" });
   const birthdayActive = useBirthdayCelebration();
   return (
   <div className="min-h-screen">

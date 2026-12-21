@@ -15,6 +15,7 @@ import usePageTitle from "@/hooks/usePageTitle";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
 import { uploadUserFile, validateImageUpload } from "@/lib/file-storage";
+import { useAvatarUrl } from "@/lib/avatar";
 
 const Profile = () => {
   usePageTitle("Profile Settings");
@@ -31,6 +32,7 @@ const Profile = () => {
     avatar_url: "",
   });
 
+  const avatarDisplayUrl = useAvatarUrl(form.avatar_url);
   const completionFields = ["full_name", "phone", "address", "bio"] as const;
   const completionPercent = useMemo(() => {
     const filled = completionFields.filter((f) => form[f]?.trim()).length;
@@ -92,10 +94,11 @@ const Profile = () => {
     try {
       const { path } = await uploadUserFile(user.id, file, "avatar", 5 * 1024 * 1024);
 
-      // Bucket is private — use a long-lived signed URL so the avatar renders everywhere
+      // Bucket is private. Store the storage path (not a signed URL) in
+      // avatar_url; display components sign it short-lived on render.
       const { data: signed, error: signErr } = await supabase.storage
         .from("application-documents")
-        .createSignedUrl(path, 60 * 60 * 24 * 365 * 5); // 5 years
+        .createSignedUrl(path, 60 * 60); // 1 hour, display only
       if (signErr) throw signErr;
       const url = signed?.signedUrl;
       if (!url) throw new Error("Failed to generate image URL");
@@ -103,7 +106,7 @@ const Profile = () => {
       // Persist immediately so the avatar sticks even if the user forgets to press Save
       const { error: updErr } = await supabase
         .from("profiles")
-        .update({ avatar_url: url })
+        .update({ avatar_url: path })
         .eq("user_id", user.id);
       if (updErr) throw updErr;
 
@@ -147,7 +150,7 @@ const Profile = () => {
               {/* Avatar */}
               <div className="flex items-center gap-5">
                 <Avatar className="h-20 w-20 border-2 border-border">
-                  <AvatarImage src={form.avatar_url} />
+                  <AvatarImage src={avatarDisplayUrl} />
                   <AvatarFallback className="bg-primary/10 text-primary text-2xl font-bold">
                     {(form.full_name || "U")[0].toUpperCase()}
                   </AvatarFallback>

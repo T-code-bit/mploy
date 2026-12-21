@@ -13,6 +13,7 @@ import {
   Calendar, GraduationCap, DollarSign, Clock, Linkedin, Loader2, MessageSquare, Send
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAvatarUrl } from "@/lib/avatar";
 import { toast } from "sonner";
 import DocumentPreviewDialog from "@/components/DocumentPreviewDialog";
 import ApplicationStatusHistory from "@/components/ApplicationStatusHistory";
@@ -69,6 +70,7 @@ const ApplicantProfileDialog = ({ applicantId, applicationId, open, onOpenChange
   const [contactInfo, setContactInfo] = useState("");
   const [saving, setSaving] = useState(false);
   const [previewDocument, setPreviewDocument] = useState<{ path: string; label: string } | null>(null);
+  const avatarDisplayUrl = useAvatarUrl(profile?.avatar_url);
 
   const fetchData = async (userId: string, appId?: string | null) => {
     setLoading(true);
@@ -177,7 +179,7 @@ const ApplicantProfileDialog = ({ applicantId, applicationId, open, onOpenChange
               {/* Profile Header */}
               <div className="flex items-center gap-4">
                 <Avatar className="h-16 w-16 border-2 border-border">
-                  <AvatarImage src={profile.avatar_url || undefined} />
+                  <AvatarImage src={avatarDisplayUrl} />
                   <AvatarFallback className="bg-primary/10 text-primary text-xl font-bold">
                     {(profile.full_name || "U")[0].toUpperCase()}
                   </AvatarFallback>

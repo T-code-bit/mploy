@@ -13,7 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import usePageTitle from "@/hooks/usePageTitle";
 
 const Reviews = () => {
-  usePageTitle("Reviews");
+  usePageTitle("Reviews", { description: "Stories from the M-Ploy community, reviewed before publishing. Share your own experience.", path: "/reviews" });
   const [submitting, setSubmitting] = useState(false);
   const [filter, setFilter] = useState<"all" | 5 | 4>("all");
   const [form, setForm] = useState({
@@ -97,7 +97,7 @@ const Reviews = () => {
             className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-card/70 backdrop-blur border border-border mb-6"
           >
             <Sparkles className="h-3.5 w-3.5 text-secondary" />
-            <span className="text-xs font-semibold uppercase tracking-wider text-foreground/80">Verified Voices</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-foreground/80">Community Voices</span>
           </motion.div>
 
           <motion.h1
@@ -114,7 +114,7 @@ const Reviews = () => {
             transition={{ delay: 0.15 }}
             className="text-muted-foreground max-w-xl mx-auto text-lg"
           >
-            Every review is hand-verified by our team before it goes live — no bots, no fakes.
+            Every review is read by our team before it goes live. Ratings and counts below come from the published reviews themselves.
           </motion.p>
 
           {/* Stats bento */}
@@ -165,7 +165,7 @@ const Reviews = () => {
                 <h2 className="font-display text-2xl font-bold mb-1">Tell us how it went</h2>
                 <p className="text-sm text-muted-foreground mb-6 flex items-center gap-1.5">
                   <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-                  Verified by a real human before publishing.
+                  Read by a real human before publishing.
                 </p>
 
                 <form onSubmit={handleSubmit} className="space-y-4">

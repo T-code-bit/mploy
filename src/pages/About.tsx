@@ -9,22 +9,22 @@ import teamBrian from "@/assets/team-brian.jpg";
 import usePageTitle from "@/hooks/usePageTitle";
 
 const values = [
-  { icon: ShieldCheck, title: "Trust & Verification", description: "Every job listing is authenticated. We eliminate scams and ghost postings so you can apply with confidence." },
-  { icon: Globe, title: "Global Access", description: "Opportunities know no borders. We connect talent from every continent with employers worldwide." },
-  { icon: Users, title: "Community First", description: "We build for the job seeker. Every feature is designed to give you an unfair advantage in your career." },
-  { icon: Target, title: "Results-Driven", description: "Our 95% ATS pass rate and growing placement numbers speak louder than promises." },
+  { icon: ShieldCheck, title: "Trust & Verification", description: "Listings are reviewed before publishing and verified ones carry a badge, so you can check before you apply. We also teach scam-spotting in the Academy." },
+  { icon: Globe, title: "Kenya First", description: "Built in Nairobi for Kenyan job seekers and employers, with pricing and payments that work locally." },
+  { icon: Users, title: "Community First", description: "We build for the job seeker: clear listings, honest pricing and tools that show their working." },
+  { icon: Target, title: "Results-Driven", description: "We measure ourselves on applications tracked, lessons completed and listings reviewed — and we publish only numbers we can evidence." },
   { icon: Heart, title: "Empowerment", description: "We believe everyone deserves access to quality career tools, regardless of background or location." },
-  { icon: Zap, title: "Innovation", description: "AI-powered tools, real-time scoring, and smart matching — we're always pushing the boundaries." },
+  { icon: Zap, title: "Innovation", description: "Practical tools — ATS CV scoring, application tracking and self-paced lessons — improved from user feedback." },
 ];
 
 const team = [
-  { name: "Cavin Apodo", role: "Founder & CEO", bio: "Visionary founder leading M-Ploy's mission to bridge Kenyan talent with verified, life-changing career opportunities.", image: teamCavin },
+  { name: "Cavin Apodo", role: "Founder & CEO", bio: "Founder of M-Ploy and CEO at Be The Leader (BTL), leading the mission to connect Kenyan talent with reviewed career opportunities.", image: teamCavin },
   { name: "Phinnaline Achieng", role: "Product Manager", bio: "Product leader shaping every M-Ploy experience — from job discovery to CV building — with a relentless focus on the user.", image: teamPhinnaline },
-  { name: "Brian O. Olela", role: "Chief Technology Officer & Lead Software Engineer", bio: "Architect of the M-Ploy platform. Builds the intelligent, scalable systems powering verified hiring across Kenya.", image: teamBrian },
+  { name: "Brian O. Olela", role: "Chief Technology Officer & Lead Software Engineer", bio: "Architect of the M-Ploy platform, building the systems behind job listings, CV tools and the Academy.", image: teamBrian },
 ];
 
 const About = () => {
-  usePageTitle("About Us");
+  usePageTitle("About Us", { description: "M-Ploy is a Kenyan career platform founded in Nairobi by Cavin Apodo of Be The Leader (BTL): reviewed job listings, ATS CV tools and the Ready-to-Work Academy.", path: "/about" });
   return (
     <div className="min-h-screen bg-background">
     <Navbar />
@@ -40,7 +40,7 @@ const About = () => {
             The Trusted Bridge Between <span className="text-gradient-primary">Talent & Opportunity</span>
           </h1>
           <p className="text-muted-foreground text-lg leading-relaxed">
-            Founded in Nairobi in 2026, M-Ploy was born from a simple frustration: Kenyan job seekers deserved better. Too many fake listings, too many rejection black holes, too little support. We built the platform we wished existed — verified jobs, ATS-optimized CVs, and employability training, all in one place.
+            Founded in Nairobi in 2026, M-Ploy was born from a simple frustration: Kenyan job seekers deserved better. Too many fake listings, too many rejection black holes, too little support. We built the platform we wished existed — reviewed job listings, ATS-optimized CVs, and employability training, all in one place.
           </p>
         </motion.div>
 
@@ -64,13 +64,13 @@ const About = () => {
           <motion.div initial={{ opacity: 0, x: -20 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} className="bg-card rounded-2xl border border-border p-8 shadow-card">
             <h3 className="font-display text-2xl font-bold text-card-foreground mb-3">Our Mission</h3>
             <p className="text-muted-foreground leading-relaxed">
-              To democratize career access by providing every job seeker — from fresh graduates to seasoned professionals — with verified opportunities, world-class tools, and the skills needed to succeed in a competitive global market.
+              To widen career access by giving every job seeker — from fresh graduates to seasoned professionals — reviewed opportunities, practical tools, and skills that employers ask for.
             </p>
           </motion.div>
           <motion.div initial={{ opacity: 0, x: 20 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} className="bg-card rounded-2xl border border-border p-8 shadow-card">
             <h3 className="font-display text-2xl font-bold text-card-foreground mb-3">Our Vision</h3>
             <p className="text-muted-foreground leading-relaxed">
-              A world where talent is matched to opportunity based on skill and potential — not geography, connections, or luck. We envision M-Ploy as the global standard for trusted, transparent hiring.
+              A Kenya where talent is matched to opportunity based on skill and potential — not connections or luck — and where hiring is transparent for both sides.
             </p>
           </motion.div>
         </div>
@@ -117,13 +117,13 @@ const About = () => {
 
         {/* Institutional Partnerships */}
         <div className="mb-20">
-          <h2 className="font-display text-3xl font-bold text-foreground text-center mb-4 tracking-tight">Institutional Partnerships</h2>
-          <p className="text-muted-foreground text-center max-w-2xl mx-auto mb-10">We partner with institutions to provide the Academy as a "finishing school" for graduating students and support youth employment initiatives.</p>
+          <h2 className="font-display text-3xl font-bold text-foreground text-center mb-4 tracking-tight">Partner With Us</h2>
+          <p className="text-muted-foreground text-center max-w-2xl mx-auto mb-10">We welcome partnership enquiries from institutions that want to offer the Academy to graduating students or support youth employment. Talk to us about what a partnership could look like.</p>
           <div className="grid sm:grid-cols-3 gap-5 max-w-4xl mx-auto">
             {[
-              { title: "Universities & TVETs", desc: "Integrating employability training into graduating student programs." },
-              { title: "Training Institutions", desc: "Providing platform access to supplement career development curricula." },
-              { title: "NGOs & Development Orgs", desc: "Supporting youth employment and workforce readiness initiatives." },
+              { title: "Universities & TVETs", desc: "Employability training for graduating student programs." },
+              { title: "Training Institutions", desc: "Platform access to supplement career development curricula." },
+              { title: "NGOs & Development Orgs", desc: "Youth employment and workforce readiness initiatives." },
             ].map((p, i) => (
               <motion.div key={p.title} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.08 }} className="bg-card rounded-2xl border border-border p-6 shadow-card text-center hover:shadow-lg transition-all hover:-translate-y-0.5">
                 <h4 className="font-display font-semibold text-card-foreground mb-2">{p.title}</h4>
@@ -154,10 +154,10 @@ const About = () => {
         <div className="bg-hero rounded-3xl p-10 max-w-4xl mx-auto">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
             {[
-              { value: "10K+", label: "Active Users" },
-              { value: "500+", label: "Verified Employers" },
-              { value: "47", label: "Counties Covered" },
-              { value: "95%", label: "ATS Pass Rate" },
+              { value: "8", label: "Academy Courses" },
+              { value: "Reviewed", label: "Listings checked before publishing" },
+              { value: "Nairobi", label: "Founded & based in Kenya" },
+              { value: "ATS", label: "CV score reports" },
             ].map((s) => (
               <div key={s.label}>
                 <p className="font-display text-3xl font-bold text-primary-foreground">{s.value}</p>

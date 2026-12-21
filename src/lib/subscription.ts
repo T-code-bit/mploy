@@ -1,4 +1,8 @@
-// Paystack-backed subscription tiers (KES, monthly recurring)
+// Paystack-backed subscription tiers (KES, monthly recurring).
+// Feature lists describe only what the platform actually provides today.
+// Anything not yet built is explicitly marked "(coming soon)" and is not
+// part of what the price buys. CV export is charged separately at KES 10
+// per CV for every plan, including Premium (see PricingSection).
 export const SUBSCRIPTION_TIERS = {
   free: {
     name: "Free",
@@ -6,10 +10,10 @@ export const SUBSCRIPTION_TIERS = {
     period: "/month",
     description: "Get started with basic access",
     features: [
-      "Browse 5 job listings per day",
+      "Browse job listings",
       "1 basic CV template",
-      "3 academy lessons",
-      "Job alerts (weekly)",
+      "3 free academy lessons",
+      "Job alerts (coming soon)",
     ],
     limits: {
       jobViewsPerDay: 5,
@@ -30,8 +34,8 @@ export const SUBSCRIPTION_TIERS = {
       "Unlimited job listings",
       "All CV templates",
       "10 academy lessons/month",
-      "Job alerts (daily)",
       "Apply to unlimited jobs",
+      "Job alerts (coming soon)",
     ],
     limits: {
       jobViewsPerDay: Infinity,
@@ -51,13 +55,10 @@ export const SUBSCRIPTION_TIERS = {
     features: [
       "Everything in Basic",
       "ATS score reports",
-      "Full academy access",
-      "CV review & feedback",
-      "LinkedIn profile optimization",
-      "Mock interview practice",
-      "Career coaching sessions",
+      "Full academy access (all 8 courses)",
       "Priority support",
-      "Featured applicant badge",
+      "CV review & feedback (coming soon)",
+      "Mock interview practice (coming soon)",
     ],
     limits: {
       jobViewsPerDay: Infinity,
@@ -65,7 +66,7 @@ export const SUBSCRIPTION_TIERS = {
       academyLessons: Infinity,
       canApply: true,
       atsScore: true,
-      cvReview: true,
+      cvReview: false,
       prioritySupport: true,
     },
   },

@@ -122,6 +122,15 @@ const CareerCoachChatbot = () => {
     if (open) setTimeout(() => inputRef.current?.focus(), 100);
   }, [open]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
   const send = async () => {
     const text = input.trim();
     if ((!text && attachments.length === 0) || loading) return;
@@ -233,7 +242,8 @@ const CareerCoachChatbot = () => {
         whileTap={{ scale: 0.95 }}
         onClick={() => setOpen((o) => !o)}
         className="fixed bottom-6 right-6 z-[60] flex items-center justify-center"
-        aria-label="Open M-Ploy Coach chat"
+        aria-label={open ? "Close M-Ploy Coach chat" : "Open M-Ploy Coach chat"}
+        aria-expanded={open}
       >
         <RobotHead open={open} />
       </motion.button>
@@ -245,6 +255,7 @@ const CareerCoachChatbot = () => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
             transition={{ duration: 0.2 }}
+            role="dialog" aria-label="M-Ploy Coach chat"
             className="fixed bottom-24 right-4 sm:right-6 z-[60] w-[calc(100vw-2rem)] sm:w-[400px] h-[70vh] sm:h-[560px] max-h-[600px] rounded-2xl bg-card border border-border shadow-2xl flex flex-col overflow-hidden"
           >
             <div className="bg-gradient-primary text-primary-foreground p-4 flex items-center gap-3">
@@ -374,6 +385,7 @@ const CareerCoachChatbot = () => {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Ask about careers or attach a file…"
+                aria-label="Message M-Ploy Coach"
                 className="rounded-full"
                 disabled={loading}
               />
@@ -382,6 +394,7 @@ const CareerCoachChatbot = () => {
                 size="icon"
                 className="rounded-full bg-gradient-primary text-primary-foreground shrink-0"
                 disabled={loading || (!input.trim() && attachments.length === 0)}
+                aria-label="Send message"
               >
                 <Send className="h-4 w-4" />
               </Button>

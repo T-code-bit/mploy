@@ -101,22 +101,17 @@ const EmployerPortal = () => {
         }).eq("id", editingJob.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("jobs").insert({
+        const { data: inserted, error } = await supabase.from("jobs").insert({
           ...jobForm,
           deadline: jobForm.deadline || null,
           employer_id: user!.id,
-        });
+        }).select("id").single();
         if (error) throw error;
 
-        // Notify subscribers about new job (optional - don't fail if this doesn't work)
+        // Notify subscribers about new job (optional - don't fail if this doesn't work).
+        // Server builds the email from the job row; only the id is sent.
         supabase.functions.invoke("notify-new-job", {
-          body: {
-            jobTitle: jobForm.title,
-            company: jobForm.company,
-            location: jobForm.location,
-            type: jobForm.type,
-            deadline: jobForm.deadline || null,
-          },
+          body: { job_id: inserted.id },
         }).catch((err) => {
           console.error("Failed to send job notification:", err);
           // Don't throw - this is not critical

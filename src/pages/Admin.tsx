@@ -17,7 +17,7 @@ import {
   Trash2, Shield, Briefcase, Users, FileText, Mail, Loader2, Star, Check, X,
   Pencil, CreditCard, TrendingUp, UserCheck, BarChart3, DollarSign, Activity,
   MessageSquare, UserCog, LayoutDashboard, LogOut, Home, Menu, Send, Megaphone,
-  Settings, ExternalLink, HelpCircle,
+  Settings, ExternalLink, HelpCircle, Sparkles, Store, ShieldCheck,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -32,6 +32,10 @@ import mployLogo from "@/assets/mploy-logo.png";
 import ApplicationStatusHistory from "@/components/ApplicationStatusHistory";
 import RichEmailEditor from "@/components/RichEmailEditor";
 import { formatMinorCurrency } from "@/lib/currency";
+import { marketplaceDb } from "@/lib/marketplace-db";
+import {
+  ageTierLabel, approvalStatus, formatKes, formatLabel,
+} from "@/lib/marketplace";
 
 const TIER_PRICE: Record<string, number> = { basic: 999, premium: 1999, free: 0 };
 
@@ -54,7 +58,8 @@ const edgeFunctionErrorMessage = async (error: unknown, fallback: string) => {
 
 type View =
   | "overview" | "jobs" | "applications" | "users"
-  | "reviews" | "transactions" | "subscribers" | "messages" | "broadcast" | "settings";
+  | "reviews" | "transactions" | "subscribers" | "messages" | "broadcast"
+  | "kids" | "marketplace" | "settings";
 
 const NAV: { key: View; label: string; icon: any }[] = [
   { key: "overview", label: "Overview", icon: LayoutDashboard },
@@ -66,6 +71,8 @@ const NAV: { key: View; label: string; icon: any }[] = [
   { key: "subscribers", label: "Newsletter", icon: Mail },
   { key: "messages", label: "Messages", icon: MessageSquare },
   { key: "broadcast", label: "Broadcast", icon: Megaphone },
+  { key: "kids", label: "Kids Oversight", icon: Sparkles },
+  { key: "marketplace", label: "Marketplace", icon: Store },
   { key: "settings", label: "Integrations", icon: Settings },
 ];
 const isView = (value: string): value is View => NAV.some((item) => item.key === value);
@@ -82,7 +89,6 @@ type IntegrationField = {
 const INTEGRATION_FIELDS: IntegrationField[] = [
   { key: "resend_api_key", label: "Resend API key", description: "Powers platform emails, job alerts, and broadcasts.", secret: true, placeholder: "re_…" },
   { key: "resend_from_email", label: "Resend From address", description: "A verified Resend sender, e.g. M-Ploy <hello@go-mploy.com>.", secret: false, placeholder: "M-Ploy <hello@go-mploy.com>" },
-  { key: "stripe_secret_key", label: "Stripe secret key", description: "Alternate Stripe server credential. Paystack remains the checkout shown on the site.", secret: true, placeholder: "sk_live_…" },
   { key: "paystack_secret_key", label: "Paystack secret key", description: "Enables M-Pesa, cards, and Paystack subscriptions.", secret: true, placeholder: "sk_live_…" },
   { key: "recaptcha_secret_key", label: "reCAPTCHA secret key", description: "Verifies CAPTCHA challenges server-side.", secret: true, placeholder: "6L…" },
   { key: "ai_provider", label: "Career Coach provider", description: "Only the chatbot can switch between these two providers. The rest of the platform uses Google Gemini.", secret: false, placeholder: "Google Gemini (default)", options: [{ value: "gemini", label: "Google Gemini" }, { value: "openai", label: "OpenAI" }] },
@@ -239,6 +245,115 @@ const Admin = () => {
       if ((data as any)?.error) throw new Error((data as any).error);
       return ((data as any)?.settings ?? []) as Array<{ key: string; configured: boolean; updated_at: string; value: string | null; secret: boolean }>;
     },
+  });
+
+
+  // Kids Oversight: aggregates only — deliberately no child names/PII here.
+  const { data: kidsStats, isLoading: kidsStatsLoading, isError: kidsStatsError } = useQuery({
+    queryKey: ["admin-kids-stats"],
+    enabled: view === "kids",
+    queryFn: async () => {
+      const count = async (table: string, filter?: (q: any) => any) => {
+        let q: any = marketplaceDb.from(table).select("id", { count: "exact", head: true });
+        if (filter) q = filter(q);
+        const { count: total, error } = await q;
+        if (error) throw error;
+        return total ?? 0;
+      };
+      const [kidProfiles, modules, activeModules, attempts, progressTotal, progressMastered] =
+        await Promise.all([
+          count("kid_profiles"),
+          count("learning_modules"),
+          count("learning_modules", (q) => q.eq("is_active", true)),
+          count("kid_quiz_attempts"),
+          count("kid_learning_progress"),
+          count("kid_learning_progress", (q) => q.eq("status", "mastered")),
+        ]);
+      return { kidProfiles, modules, activeModules, attempts, progressTotal, progressMastered };
+    },
+  });
+  const { data: learningModules = [], isLoading: modulesLoading } = useQuery({
+    queryKey: ["admin-learning-modules"],
+    enabled: view === "kids",
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("learning_modules")
+        .select("id,title,subject,age_tier,sort_order,is_active")
+        .order("age_tier", { ascending: true })
+        .order("sort_order", { ascending: true });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const toggleModuleActive = useMutation({
+    mutationFn: async ({ id, isActive }: { id: string; isActive: boolean }) => {
+      const { error } = await supabase
+        .from("learning_modules")
+        .update({ is_active: isActive })
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Module updated.");
+      qc.invalidateQueries({ queryKey: ["admin-learning-modules"] });
+      qc.invalidateQueries({ queryKey: ["admin-kids-stats"] });
+    },
+    onError: () => toast.error("Couldn't update that module."),
+  });
+
+  // Marketplace moderation. RLS admin policies gate every query below.
+  const { data: marketplaceListings = [], isLoading: listingsLoading, isError: listingsError } = useQuery({
+    queryKey: ["admin-marketplace-listings"],
+    enabled: view === "marketplace",
+    queryFn: async () => {
+      const { data, error } = await marketplaceDb
+        .from("marketplace_products")
+        .select("*, seller_accounts(store_name, city, status)")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as any[];
+    },
+  });
+  const { data: sellerAccounts = [], isLoading: sellersLoading } = useQuery({
+    queryKey: ["admin-seller-accounts"],
+    enabled: view === "marketplace",
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("seller_accounts")
+        .select("id,store_name,city,status,launch_plan,is_active,created_at")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const moderateListing = useMutation({
+    mutationFn: async ({ id, patch }: { id: string; patch: Record<string, unknown> }) => {
+      const { error } = await marketplaceDb
+        .from("marketplace_products")
+        .update(patch)
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Listing updated.");
+      qc.invalidateQueries({ queryKey: ["admin-marketplace-listings"] });
+    },
+    onError: () => toast.error("Couldn't update that listing."),
+  });
+  const updateSellerStatus = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: string }) => {
+      const { error } = await supabase
+        .from("seller_accounts")
+        .update({ status })
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Seller updated.");
+      qc.invalidateQueries({ queryKey: ["admin-seller-accounts"] });
+      qc.invalidateQueries({ queryKey: ["admin-marketplace-listings"] });
+    },
+    onError: () => toast.error("Couldn't update that seller."),
   });
 
   const roleMap = useMemo(() => {
@@ -909,7 +1024,7 @@ const Admin = () => {
           <h2 className="font-display font-semibold">Test payment credentials</h2>
         </div>
         <p className="text-sm text-muted-foreground">
-          Validates every saved Paystack or Stripe key. Paystack is the checkout provider currently shown on M-Ploy.
+          Validates the saved Paystack key. Paystack is the checkout provider on M-Ploy.
         </p>
         <Button onClick={testPayments} disabled={testingPayments} className="gap-2">
           {testingPayments ? <Loader2 className="h-4 w-4 animate-spin" /> : <Activity className="h-4 w-4" />}
@@ -972,6 +1087,195 @@ const Admin = () => {
     </div>
   );
 
+
+  const KidsOversight = () => {
+    const masteryRate = kidsStats && kidsStats.progressTotal > 0
+      ? Math.round((kidsStats.progressMastered / kidsStats.progressTotal) * 100)
+      : 0;
+    return (
+      <div className="space-y-6">
+        <p className="text-sm text-muted-foreground">
+          Aggregate oversight only. Child profiles belong to parent accounts and
+          are not listed here — no display names or other child PII by default.
+        </p>
+        {kidsStatsLoading ? (
+          <Loader2 className="animate-spin" />
+        ) : kidsStatsError || !kidsStats ? (
+          <Card className="p-6 text-center text-muted-foreground">
+            Kids Hub data isn't available yet. This usually means the Kids Hub
+            migration hasn't been applied to this database.
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <KPI icon={Users} label="Kid Profiles" value={kidsStats.kidProfiles} tone="bg-primary" />
+            <KPI icon={Sparkles} label="Learning Modules" value={kidsStats.modules} sub={`${kidsStats.activeModules} active`} tone="bg-secondary" />
+            <KPI icon={FileText} label="Quiz Attempts" value={kidsStats.attempts} tone="bg-primary" />
+            <KPI icon={TrendingUp} label="Mastery Rate" value={`${masteryRate}%`} sub={`${kidsStats.progressMastered} of ${kidsStats.progressTotal} progress records mastered`} tone="bg-secondary" />
+          </div>
+        )}
+
+        <div>
+          <h2 className="font-display font-semibold mb-3">Learning modules</h2>
+          <div className="space-y-3">
+            {modulesLoading ? (
+              <Loader2 className="animate-spin" />
+            ) : learningModules.length === 0 ? (
+              <Card className="p-6 text-center text-muted-foreground">No learning modules found.</Card>
+            ) : learningModules.map((m: any) => (
+              <Card key={m.id} className="flex flex-col items-start gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="font-semibold truncate">{m.title}</p>
+                  <p className="text-sm text-muted-foreground truncate">
+                    {m.subject} · {ageTierLabel(m.age_tier)} · order {m.sort_order}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Badge variant={m.is_active ? "default" : "secondary"} className="text-xs">
+                    {m.is_active ? "Active" : "Inactive"}
+                  </Badge>
+                  <Switch
+                    checked={!!m.is_active}
+                    onCheckedChange={(v) => toggleModuleActive.mutate({ id: m.id, isActive: v })}
+                    aria-label={`Toggle ${m.title}`}
+                  />
+                </div>
+              </Card>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const MarketplaceAdmin = () => {
+    const pending = marketplaceListings.filter((l: any) => approvalStatus(l) === "pending");
+    const rest = marketplaceListings.filter((l: any) => approvalStatus(l) !== "pending");
+    const ListingRow = (l: any) => {
+      const status = approvalStatus(l);
+      return (
+        <Card key={l.id} className="p-4 space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-semibold">{l.title}{l.author ? ` — ${l.author}` : ""}</p>
+              <p className="text-sm text-muted-foreground">
+                {l.seller_accounts?.store_name ?? "Unknown seller"}
+                {l.seller_accounts?.city ? ` · ${l.seller_accounts.city}` : ""}
+                {" · "}{formatKes(l.price_kes)} · {ageTierLabel(l.age_tier)} · {formatLabel(l.format)}
+                {" · "}stock {l.stock}
+              </p>
+              {l.description && (
+                <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{l.description}</p>
+              )}
+              <div className="flex gap-1 mt-2 flex-wrap items-center">
+                <Badge variant={status === "approved" ? "default" : status === "rejected" ? "destructive" : "secondary"} className="text-xs">
+                  {status}
+                </Badge>
+                {l.is_kids_safe && (
+                  <Badge className="text-xs bg-emerald-600 text-white hover:bg-emerald-600 gap-1">
+                    <ShieldCheck className="h-3 w-3" /> Kid-Safe certified
+                  </Badge>
+                )}
+                {!l.is_kids_safe && l.requested_kids_safe && (
+                  <Badge variant="outline" className="text-xs">Kid-Safe verification requested</Badge>
+                )}
+                {!l.is_active && <Badge variant="secondary" className="text-xs">Hidden by seller</Badge>}
+                <span className="text-[10px] text-muted-foreground">{new Date(l.created_at).toLocaleDateString()}</span>
+              </div>
+            </div>
+            {l.cover_url && (
+              <img src={l.cover_url} alt="" className="h-20 w-16 rounded-lg object-cover shrink-0" />
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {status !== "approved" && (
+              <Button size="sm" className="rounded-xl" onClick={() => moderateListing.mutate({ id: l.id, patch: { approval_status: "approved", is_approved: true } })}>
+                <Check className="h-4 w-4 mr-1" /> Approve
+              </Button>
+            )}
+            {status !== "rejected" && (
+              <Button size="sm" variant="outline" className="rounded-xl text-destructive" onClick={() => moderateListing.mutate({ id: l.id, patch: { approval_status: "rejected", is_approved: false, is_kids_safe: false } })}>
+                <X className="h-4 w-4 mr-1" /> Reject
+              </Button>
+            )}
+            {status === "approved" && (
+              <Button size="sm" variant="outline" className="rounded-xl" onClick={() => moderateListing.mutate({ id: l.id, patch: { approval_status: "pending", is_approved: false } })}>
+                Unpublish
+              </Button>
+            )}
+            <div className="flex items-center gap-2 ml-auto">
+              <span className="text-xs text-muted-foreground">Kid-Safe certified</span>
+              <Switch
+                checked={!!l.is_kids_safe}
+                disabled={status !== "approved"}
+                onCheckedChange={(v) => moderateListing.mutate({ id: l.id, patch: { is_kids_safe: v } })}
+                aria-label={`Kid-Safe certification for ${l.title}`}
+              />
+            </div>
+          </div>
+        </Card>
+      );
+    };
+    return (
+      <div className="space-y-8">
+        <div>
+          <h2 className="font-display font-semibold mb-3">
+            Pending approval ({pending.length})
+          </h2>
+          <div className="space-y-3">
+            {listingsLoading ? (
+              <Loader2 className="animate-spin" />
+            ) : listingsError ? (
+              <Card className="p-6 text-center text-muted-foreground">
+                Marketplace data isn't available yet. This usually means the
+                marketplace migration hasn't been applied to this database.
+              </Card>
+            ) : pending.length === 0 ? (
+              <Card className="p-6 text-center text-muted-foreground">No listings waiting for review.</Card>
+            ) : pending.map(ListingRow)}
+          </div>
+        </div>
+
+        {!listingsError && rest.length > 0 && (
+          <div>
+            <h2 className="font-display font-semibold mb-3">Approved &amp; rejected ({rest.length})</h2>
+            <div className="space-y-3">{rest.map(ListingRow)}</div>
+          </div>
+        )}
+
+        <div>
+          <h2 className="font-display font-semibold mb-3">Sellers ({sellerAccounts.length})</h2>
+          <div className="space-y-3">
+            {sellersLoading ? (
+              <Loader2 className="animate-spin" />
+            ) : sellerAccounts.length === 0 ? (
+              <Card className="p-6 text-center text-muted-foreground">No sellers registered yet.</Card>
+            ) : sellerAccounts.map((seller: any) => (
+              <Card key={seller.id} className="flex flex-col items-start gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="font-semibold truncate">{seller.store_name}</p>
+                  <p className="text-sm text-muted-foreground truncate">
+                    {seller.city || "No city"} · {seller.launch_plan} · joined {new Date(seller.created_at).toLocaleDateString()}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Badge variant={seller.status === "active" ? "default" : "secondary"} className="text-xs">{seller.status}</Badge>
+                  <Select value={seller.status} onValueChange={(v) => updateSellerStatus.mutate({ id: seller.id, status: v })}>
+                    <SelectTrigger className="h-9 w-32 text-xs" aria-label={`Status for ${seller.store_name}`}><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="active">Active</SelectItem>
+                      <SelectItem value="paused">Paused</SelectItem>
+                      <SelectItem value="suspended">Suspended</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </Card>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   const renderView = () => {
     switch (view) {
       case "overview": return Overview();
@@ -983,6 +1287,8 @@ const Admin = () => {
       case "subscribers": return Subscribers();
       case "messages": return Messages();
       case "broadcast": return Broadcast();
+      case "kids": return KidsOversight();
+      case "marketplace": return MarketplaceAdmin();
       case "settings": return Integrations();
     }
   };

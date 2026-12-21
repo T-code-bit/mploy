@@ -55,6 +55,7 @@ const ROUTES = [
   { path: "/shop", changefreq: "daily", priority: "0.7" },
   { path: "/events", changefreq: "weekly", priority: "0.8" },
   { path: "/seller/register", changefreq: "monthly", priority: "0.6" },
+  { path: "/download", changefreq: "monthly", priority: "0.8" },
   { path: "/about", changefreq: "monthly", priority: "0.7" },
   { path: "/reviews", changefreq: "weekly", priority: "0.6" },
   { path: "/privacy", changefreq: "yearly", priority: "0.3" },

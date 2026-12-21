@@ -35,3 +35,18 @@ deployment-secrets.json
 supabase/.temp/
 deno.lock
 
+
+# Generated app icons (scripts/generate-app-icons.mjs) — binary, build-time only
+public/icons/
+android/app/src/main/res/mipmap-*/ic_launcher*.png
+android/app/src/main/res/drawable-*/splash.png
+
+# Android / Capacitor build outputs and local config
+android/.gradle/
+android/app/build/
+android/build/
+android/capacitor-cordova-android-plugins/build/
+android/local.properties
+*.keystore
+*.jks
+keystore.properties

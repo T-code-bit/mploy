@@ -12,6 +12,7 @@ import BackToTop from "@/components/BackToTop";
 import ScrollToTop from "@/components/ScrollToTop";
 import CareerCoachChatbot from "@/components/CareerCoachChatbot";
 import PromoBanners from "@/components/PromoBanners";
+import AppDownloadBanner from "@/components/AppDownloadBanner";
 import { BirthdayConfetti } from "@/components/BirthdayCelebration";
 
 // Route-level code splitting: every page loads on demand.
@@ -43,6 +44,7 @@ const SellerRegister = lazy(() => import("./pages/SellerRegister"));
 const SellerDashboard = lazy(() => import("./pages/SellerDashboard"));
 const Events = lazy(() => import("./pages/Events"));
 const EventDetail = lazy(() => import("./pages/EventDetail"));
+const DownloadPage = lazy(() => import("./pages/Download"));
 
 const queryClient = new QueryClient();
 
@@ -84,6 +86,7 @@ const AdultChrome = () => {
       {!isKids && <BackToTop />}
       {!isKids && <CareerCoachChatbot />}
       {!isKids && !isAdmin && <PromoBanners />}
+      {!isKids && !isAdmin && <AppDownloadBanner />}
     </>
   );
 };
@@ -140,6 +143,8 @@ const App = () => (
                 <Route path="quiz/:id" element={<KidsQuiz />} />
                 <Route path="parent" element={<KidsParent />} />
               </Route>
+              <Route path="/download" element={<DownloadPage />} />
+              <Route path="/app" element={<DownloadPage />} />
               <Route path="/events" element={<Events />} />
               <Route path="/events/:slug" element={<EventDetail />} />
               <Route path="/shop" element={<Shop />} />

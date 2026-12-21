@@ -12,6 +12,7 @@ import TestimonialsSection from "@/components/landing/TestimonialsSection";
 import PricingSection from "@/components/landing/PricingSection";
 import ContactSection from "@/components/landing/ContactSection";
 import CTASection from "@/components/landing/CTASection";
+import AppSection from "@/components/landing/AppSection";
 import { BookStrip } from "@/components/PromoBanners";
 import usePageTitle from "@/hooks/usePageTitle";
 import useBirthdayCelebration from "@/hooks/useBirthdayCelebration";
@@ -36,6 +37,7 @@ const Index = () => {
     <TestimonialsSection />
     <PricingSection />
     <ContactSection />
+    <AppSection />
     <CTASection />
     <Footer />
   </div>

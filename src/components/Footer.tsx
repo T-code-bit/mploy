@@ -98,6 +98,7 @@ const Footer = () => {
                 { label: "Marketplace", href: "/shop" },
                 { label: "Events", href: "/events" },
                 { label: "Dashboard", href: "/dashboard" },
+                { label: "Get the M-Ploy App", href: "/download" },
               ].map((link) => (
                 <Link key={link.href} to={link.href} className="text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1 group">
                   {link.label}

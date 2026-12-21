@@ -1,14 +1,16 @@
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { hasParentPin, setParentPin, verifyParentPin } from "@/lib/kids-api";
+import { friendlyKidsError, isValidParentPin } from "@/lib/kids-learning";
 
 const KIDS_MODE_KEY = "mploy-kids-mode";
 const ACTIVE_KID_KEY = "mploy-active-kid";
+const KIDS_PARENT_PATH = "/kids/parent";
 
 interface GateTarget {
   path: string;
@@ -21,6 +23,8 @@ interface KidsModeValue {
   requestExit: (path?: string) => void;
   requestParentAccess: () => void;
   isKidsPath: boolean;
+  /** True after the parent PIN gate (or verified admin role) opened the parent page. */
+  authorizedParent: boolean;
 }
 
 const KidsModeContext = createContext<KidsModeValue | null>(null);
@@ -31,16 +35,32 @@ export const useKidsMode = () => {
   return context;
 };
 
+/**
+ * Walled-garden gate for the Kids Learning Center.
+ *
+ * There is deliberately NO hardcoded/master PIN in this codebase (the
+ * repo is public). The only ways through the gate are:
+ *  1. the parent's own PIN, verified server-side against a bcrypt hash
+ *     with lockout (verify_kids_parent_pin), or
+ *  2. a signed-in account whose server-verified role is "admin"
+ *     (AuthContext userRole, sourced from public.user_roles).
+ */
 export const KidsModeProvider = ({ children }: { children: React.ReactNode }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, userRole } = useAuth();
+  const isAdmin = userRole === "admin";
   const [activeKidId, setActiveKidIdState] = useState<string | null>(() => sessionStorage.getItem(ACTIVE_KID_KEY));
   const [gateTarget, setGateTarget] = useState<GateTarget | null>(null);
   const [pin, setPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
   const [verifying, setVerifying] = useState(false);
+  const [gateError, setGateError] = useState<string | null>(null);
+  /** null = unknown yet, false = no PIN set (gate offers to set one). */
+  const [pinExists, setPinExists] = useState<boolean | null>(null);
   const [authorizedParentPage, setAuthorizedParentPage] = useState(false);
   const isKidsPath = location.pathname === "/kids" || location.pathname.startsWith("/kids/");
+  const isParentPage = location.pathname === KIDS_PARENT_PATH || location.pathname === "/kids/parents";
 
   const setActiveKidId = useCallback((id: string | null) => {
     setActiveKidIdState(id);
@@ -48,28 +68,65 @@ export const KidsModeProvider = ({ children }: { children: React.ReactNode }) =>
     else sessionStorage.removeItem(ACTIVE_KID_KEY);
   }, []);
 
-  const requestExit = useCallback((path = "/") => {
+  const openGate = useCallback((target: GateTarget) => {
     setPin("");
-    setGateTarget({ path, kind: "exit" });
+    setConfirmPin("");
+    setGateError(null);
+    setPinExists(null);
+    setGateTarget(target);
   }, []);
+
+  const requestExit = useCallback(
+    (path = "/") => {
+      if (!user || isAdmin) {
+        sessionStorage.removeItem(KIDS_MODE_KEY);
+        navigate(path);
+        return;
+      }
+      openGate({ path, kind: "exit" });
+    },
+    [isAdmin, navigate, openGate, user],
+  );
 
   const requestParentAccess = useCallback(() => {
-    setPin("");
-    setGateTarget({ path: "/kids/parents", kind: "parent" });
-  }, []);
+    if (!user || isAdmin || authorizedParentPage) {
+      navigate(KIDS_PARENT_PATH);
+      return;
+    }
+    openGate({ path: KIDS_PARENT_PATH, kind: "parent" });
+  }, [authorizedParentPage, isAdmin, navigate, openGate, user]);
+
+  // When a gate opens, find out whether a PIN exists. Without one the
+  // parent sets it here first, so nobody can be trapped by the gate.
+  useEffect(() => {
+    if (!gateTarget || !user) return;
+    let cancelled = false;
+    hasParentPin()
+      .then((exists) => {
+        if (!cancelled) setPinExists(exists);
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setPinExists(true);
+          setGateError(friendlyKidsError(error, "Could not check the parent PIN. Please try again."));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [gateTarget, user]);
 
   useLayoutEffect(() => {
-    if (userRole === "admin") {
+    if (isAdmin) {
       sessionStorage.removeItem(KIDS_MODE_KEY);
       setAuthorizedParentPage(true);
       return;
     }
 
-    const isParentPage = location.pathname === "/kids/parents";
     if (isKidsPath) {
       sessionStorage.setItem(KIDS_MODE_KEY, "active");
       if (isParentPage && user && !authorizedParentPage) {
-        setGateTarget((current) => current ?? { path: `${location.pathname}${location.search}`, kind: "parent" });
+        setGateTarget((current) => current ?? { path: KIDS_PARENT_PATH, kind: "parent" });
         navigate("/kids", { replace: true });
         return;
       }
@@ -84,56 +141,178 @@ export const KidsModeProvider = ({ children }: { children: React.ReactNode }) =>
       setGateTarget((current) => current ?? { path, kind: "exit" });
       navigate("/kids", { replace: true });
     }
-  }, [authorizedParentPage, isKidsPath, location.hash, location.pathname, location.search, navigate, user, userRole]);
+  }, [authorizedParentPage, isAdmin, isKidsPath, isParentPage, location.hash, location.pathname, location.search, navigate, user]);
 
-  const verifyPin = async () => {
-    if (!gateTarget || !/^\d{4,6}$/.test(pin)) return;
-    setVerifying(true);
-    const verifyParentPin = supabase.rpc as unknown as (
-      name: string,
-      args: Record<string, unknown>,
-    ) => PromiseLike<{ data: unknown; error: Error | null }>;
-    const { data, error } = await verifyParentPin("verify_kids_parent_pin", { p_pin: pin });
-    setVerifying(false);
-    if (error || data !== true) {
+  const completeGate = useCallback(
+    (target: GateTarget) => {
+      setGateTarget(null);
       setPin("");
-      return;
-    }
-    const target = gateTarget;
+      setConfirmPin("");
+      setGateError(null);
+      if (target.kind === "parent") {
+        setAuthorizedParentPage(true);
+        navigate(target.path, { replace: true });
+        return;
+      }
+      sessionStorage.removeItem(KIDS_MODE_KEY);
+      sessionStorage.removeItem(ACTIVE_KID_KEY);
+      setActiveKidIdState(null);
+      setAuthorizedParentPage(false);
+      navigate(target.path, { replace: true });
+    },
+    [navigate],
+  );
+
+  const cancelGate = useCallback(() => {
+    // Only the parent-access gate can be cancelled (stay in Kids
+    // Center). The exit gate has no cancel: leaving always needs the
+    // parent PIN (or a verified admin account).
+    if (gateTarget?.kind !== "parent") return;
     setGateTarget(null);
     setPin("");
-    if (target.kind === "parent") {
-      setAuthorizedParentPage(true);
-      navigate(target.path, { replace: true });
-      return;
+    setConfirmPin("");
+    setGateError(null);
+  }, [gateTarget]);
+
+  const submitGate = async () => {
+    if (!gateTarget || !isValidParentPin(pin) || verifying) return;
+    setVerifying(true);
+    setGateError(null);
+    try {
+      if (pinExists === false) {
+        if (pin !== confirmPin) {
+          setGateError("The two PINs do not match. Please type the same PIN twice.");
+          return;
+        }
+        const created = await setParentPin(pin);
+        if (!created) {
+          setGateError("Could not save that PIN. Please try again.");
+          return;
+        }
+        completeGate(gateTarget);
+        return;
+      }
+      const ok = await verifyParentPin(pin);
+      if (!ok) {
+        setPin("");
+        setGateError(
+          "That PIN did not work. Check it and try again — after 5 wrong tries, PIN entry pauses for 5 minutes.",
+        );
+        return;
+      }
+      completeGate(gateTarget);
+    } catch (error) {
+      setPin("");
+      setGateError(friendlyKidsError(error, "Something went wrong checking the PIN. Please try again."));
+    } finally {
+      setVerifying(false);
     }
-    sessionStorage.removeItem(KIDS_MODE_KEY);
-    sessionStorage.removeItem(ACTIVE_KID_KEY);
-    setActiveKidIdState(null);
-    navigate(target.path, { replace: true });
   };
 
-  const value = useMemo(() => ({ activeKidId, setActiveKidId, requestExit, requestParentAccess, isKidsPath }), [activeKidId, isKidsPath, requestExit, requestParentAccess, setActiveKidId]);
+  const value = useMemo(
+    () => ({
+      activeKidId,
+      setActiveKidId,
+      requestExit,
+      requestParentAccess,
+      isKidsPath,
+      authorizedParent: authorizedParentPage || isAdmin,
+    }),
+    [activeKidId, authorizedParentPage, isAdmin, isKidsPath, requestExit, requestParentAccess, setActiveKidId],
+  );
+
+  const settingUpPin = pinExists === false;
 
   return (
     <KidsModeContext.Provider value={value}>
       {children}
-      <Dialog open={Boolean(gateTarget) && userRole !== "admin"} onOpenChange={(open) => { if (!open) return; }}>
-        <DialogContent onEscapeKeyDown={(event) => event.preventDefault()} onPointerDownOutside={(event) => event.preventDefault()}>
+      <Dialog
+        open={Boolean(gateTarget) && !isAdmin}
+        onOpenChange={(open) => {
+          if (!open) cancelGate();
+        }}
+      >
+        <DialogContent
+          className="[&>button]:hidden"
+          onEscapeKeyDown={(event) => {
+            if (gateTarget?.kind !== "parent") event.preventDefault();
+          }}
+          onPointerDownOutside={(event) => event.preventDefault()}
+          aria-describedby="kids-gate-description"
+        >
           <DialogHeader>
-            <DialogTitle>{gateTarget?.kind === "parent" ? "Parent check" : "Adult area"}</DialogTitle>
-            <DialogDescription>
-              Enter the parent PIN to {gateTarget?.kind === "parent" ? "view learning progress" : "leave the Kids Learning Center"}.
+            <DialogTitle>
+              {settingUpPin
+                ? "Set a parent PIN"
+                : gateTarget?.kind === "parent"
+                  ? "Parent check"
+                  : "Adult area"}
+            </DialogTitle>
+            <DialogDescription id="kids-gate-description">
+              {settingUpPin
+                ? "Choose a 4–6 digit PIN. You will use it to leave the Kids Learning Center and to open the parent page. It is stored only as a secure hash on the server."
+                : gateTarget?.kind === "parent"
+                  ? "Enter the parent PIN to view learning progress."
+                  : "Enter the parent PIN to leave the Kids Learning Center."}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2">
-            <Label htmlFor="kids-parent-pin">Parent PIN</Label>
-            <Input id="kids-parent-pin" type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))} onKeyDown={(event) => { if (event.key === "Enter") void verifyPin(); }} />
-            <p className="text-xs text-muted-foreground">Use the 4–6 digit PIN set by the account parent.</p>
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <Label htmlFor="kids-parent-pin">{settingUpPin ? "New parent PIN" : "Parent PIN"}</Label>
+              <Input
+                id="kids-parent-pin"
+                type="password"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={6}
+                className="h-12 text-center text-lg tracking-[0.4em]"
+                value={pin}
+                onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") void submitGate();
+                }}
+              />
+            </div>
+            {settingUpPin && (
+              <div className="space-y-2">
+                <Label htmlFor="kids-parent-pin-confirm">Type the PIN again</Label>
+                <Input
+                  id="kids-parent-pin-confirm"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={6}
+                  className="h-12 text-center text-lg tracking-[0.4em]"
+                  value={confirmPin}
+                  onChange={(event) => setConfirmPin(event.target.value.replace(/\D/g, ""))}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") void submitGate();
+                  }}
+                />
+              </div>
+            )}
+            {pinExists === null && !gateError && (
+              <p className="text-xs text-muted-foreground">Checking parent PIN…</p>
+            )}
+            {gateError && (
+              <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                {gateError}
+              </p>
+            )}
           </div>
-          <DialogFooter>
-            <Button onClick={() => void verifyPin()} disabled={verifying || !/^\d{4,6}$/.test(pin)}>
-              {verifying ? "Checking…" : "Continue"}
+          <DialogFooter className="gap-2 sm:gap-2">
+            {gateTarget?.kind === "parent" && (
+              <Button type="button" variant="outline" className="min-h-11" onClick={cancelGate}>
+                Stay in Kids Center
+              </Button>
+            )}
+            <Button
+              type="button"
+              className="min-h-11"
+              onClick={() => void submitGate()}
+              disabled={verifying || pinExists === null || !isValidParentPin(pin) || (settingUpPin && !isValidParentPin(confirmPin))}
+            >
+              {verifying ? "Checking…" : settingUpPin ? "Save PIN and continue" : "Continue"}
             </Button>
           </DialogFooter>
         </DialogContent>

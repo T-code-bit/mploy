@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2.57.2"
 import { getIntegrationSetting } from "../_shared/integration-settings.ts"
 import { activeTier } from "../_shared/security.ts"
-import { careerCoachChain, careerCoachPrimary, DEFAULT_GROQ_MODEL, validModelId } from "../_shared/provider-chain.ts"
+import { careerCoachChain, careerCoachPrimary, DEFAULT_GROQ_MODEL, DEFAULT_OPENROUTER_MODEL, validModelId } from "../_shared/provider-chain.ts"
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -444,11 +444,12 @@ const geminiContents = async (messages: NormalizedMessage[]) => {
   return contents
 }
 
-// Groq (OpenAI-compatible chat completions) is text-only for our
-// purposes: document attachments are inlined as extracted text, and
-// if any attachment cannot be extracted (images, binary PDFs) Groq
-// is skipped entirely so it never answers about a file it cannot see.
-const groqMessages = async (messages: NormalizedMessage[]) => {
+// OpenRouter/Groq (OpenAI-compatible chat completions) are treated
+// as text-only: document attachments are inlined as extracted text,
+// and if any attachment cannot be extracted (images, binary PDFs)
+// the provider is skipped entirely so it never answers about a file
+// it cannot see (the free router may land on a non-vision model).
+const textOnlyMessages = async (messages: NormalizedMessage[]) => {
   const output: Array<{ role: string; content: string }> = [
     { role: "system", content: SYSTEM_PROMPT },
   ]
@@ -519,9 +520,9 @@ serve(async (req) => {
     const configuredProvider = await getIntegrationSetting(admin, "ai_provider")
     const primaryProvider = careerCoachPrimary(configuredProvider)
     // Fallback chain (see _shared/provider-chain.ts): configured
-    // Gemini -> Groq -> remaining Gemini models -> OpenAI -> canned
-    // guidance. Groq's free tier replaces the out-of-quota OpenAI
-    // slot; a provider with no key configured is skipped silently.
+    // Gemini -> OpenRouter (free router) -> Groq -> remaining Gemini
+    // models -> OpenAI -> canned guidance. A provider with no key
+    // configured is skipped silently.
     // Gemini walks its model list on 400/404 AND on 429/5xx (e.g.
     // 503 "model experiencing high demand", the failure that broke
     // the coach) instead of retrying the same overloaded model.
@@ -637,7 +638,7 @@ serve(async (req) => {
         || Deno.env.get("GROQ_MODEL")
         || null
       const model = validModelId(configuredModel) ? configuredModel : DEFAULT_GROQ_MODEL
-      const chatMessages = await groqMessages(messages)
+      const chatMessages = await textOnlyMessages(messages)
       if (!chatMessages) {
         console.warn("career-coach Groq skipped: attachment cannot be read as text")
         return null
@@ -677,12 +678,74 @@ serve(async (req) => {
       return null
     }
 
+    const tryOpenRouter = async (): Promise<Response | null> => {
+      const apiKey = (await getIntegrationSetting(admin, "openrouter_api_key"))
+        || Deno.env.get("OPENROUTER_API_KEY")
+        || null
+      if (!apiKey) return null
+      const configuredModel = (await getIntegrationSetting(admin, "openrouter_model"))
+        || Deno.env.get("OPENROUTER_MODEL")
+        || null
+      const model = validModelId(configuredModel) ? configuredModel : DEFAULT_OPENROUTER_MODEL
+      const chatMessages = await textOnlyMessages(messages)
+      if (!chatMessages) {
+        console.warn("career-coach OpenRouter skipped: attachment cannot be read as text")
+        return null
+      }
+      let res: Response
+      try {
+        res = await fetchWithHeaderTimeout("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://www.go-mploy.com",
+            "X-Title": "M-Ploy",
+          },
+          body: JSON.stringify({
+            model,
+            messages: chatMessages,
+            stream: false,
+            max_tokens: 1200,
+            temperature: 0.35,
+          }),
+        })
+      } catch (error) {
+        console.warn("career-coach OpenRouter timeout/error:", error instanceof Error ? error.message : String(error))
+        return null
+      }
+      const detail = await res.text().catch(() => "")
+      if (res.ok) {
+        try {
+          const data = JSON.parse(detail)
+          // OpenRouter can return HTTP 200 with an embedded error
+          // (e.g. upstream free-model failure); treat as unavailable.
+          if (data.error) {
+            console.warn("career-coach OpenRouter embedded error:", model, String(data.error?.message ?? "").slice(0, 200))
+            return null
+          }
+          const text = data.choices?.[0]?.message?.content
+          if (typeof text === "string" && text.trim()) return sseTextResponse(text)
+          console.warn("career-coach OpenRouter empty reply:", model)
+        } catch {
+          console.warn("career-coach OpenRouter unparseable reply:", model)
+        }
+        return null
+      }
+      // 401 (bad key), 402 (no credits), 429 (free-tier daily limit),
+      // 5xx: fall through to the next provider, never surface
+      // provider errors to users.
+      console.warn("career-coach OpenRouter unavailable:", model, res.status, detail.slice(0, 300))
+      return null
+    }
+
     // Attempt order keeps latency sane when a provider is overloaded:
-    // primary provider first, then Groq, then any remaining Gemini
-    // models, then OpenAI, then canned guidance below.
+    // primary provider first, then OpenRouter/Groq, then any
+    // remaining Gemini models, then OpenAI, then canned guidance.
     const attempts = {
       "gemini-configured": () => tryGemini("configured"),
       "gemini-all": () => tryGemini(),
+      "openrouter": () => tryOpenRouter(),
       "groq": () => tryGroq(),
       "openai": () => tryOpenAI(),
     } as const

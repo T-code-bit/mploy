@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2.57.2"
 import { encryptSetting, getIntegrationSetting } from "../_shared/integration-settings.ts"
-import { careerCoachPrimary, DEFAULT_GROQ_MODEL, validModelId } from "../_shared/provider-chain.ts"
+import { careerCoachPrimary, DEFAULT_GROQ_MODEL, DEFAULT_OPENROUTER_MODEL, validModelId } from "../_shared/provider-chain.ts"
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -19,6 +19,8 @@ const SETTINGS = {
   openai_model: { secret: false },
   gemini_api_key: { secret: true },
   gemini_model: { secret: false },
+  openrouter_api_key: { secret: true },
+  openrouter_model: { secret: false },
   groq_api_key: { secret: true },
   groq_model: { secret: false },
   google_client_id: { secret: false },
@@ -119,6 +121,46 @@ async function testGroq(apiKey: string, model: string) {
     throw new Error(`Groq cannot use the configured model (${model}). Save a supported model such as ${DEFAULT_GROQ_MODEL}.`)
   }
   throw new Error("Groq is currently unavailable. Try the test again shortly.")
+}
+
+async function testOpenRouter(apiKey: string, model: string) {
+  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+      "HTTP-Referer": "https://www.go-mploy.com",
+      "X-Title": "M-Ploy",
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: 16,
+      messages: [{ role: "user", content: "Reply with OK." }],
+    }),
+  })
+  const detail = await response.text().catch(() => "")
+  if (response.ok) {
+    try {
+      const data = JSON.parse(detail)
+      if (!data.error) return
+    } catch {
+      return
+    }
+    throw new Error("OpenRouter's free models are busy right now. Wait briefly and test again.")
+  }
+  if (response.status === 429) {
+    throw new Error("OpenRouter is rate-limiting this key (free limit: 50 requests/day, or 1,000/day after buying $10 of credits). Wait or test again tomorrow.")
+  }
+  if (response.status === 402) {
+    throw new Error("OpenRouter says this account has no credits for the configured model. Use the free router model (openrouter/free) or add credits.")
+  }
+  if (response.status === 401 || response.status === 403) {
+    throw new Error("OpenRouter rejected this API key. Create a fresh key at openrouter.ai/keys and save it.")
+  }
+  if (response.status === 400 || response.status === 404) {
+    throw new Error(`OpenRouter cannot use the configured model (${model}). Save a supported model such as ${DEFAULT_OPENROUTER_MODEL}.`)
+  }
+  throw new Error("OpenRouter is currently unavailable. Try the test again shortly.")
 }
 
 async function testGemini(apiKey: string, model: string) {
@@ -227,8 +269,8 @@ serve(async (req) => {
       if (!isSettingKey(body.key)) return json({ error: "Unsupported setting" }, 400)
       const value: string = typeof body.value === "string" ? body.value.trim() : ""
       if (!value || value.length > 10000) return json({ error: "Enter a valid value" }, 400)
-      if (body.key === "ai_provider" && value !== "openai" && value !== "gemini" && value !== "groq") {
-        return json({ error: "Choose Google Gemini, Groq, or OpenAI" }, 400)
+      if (body.key === "ai_provider" && value !== "openai" && value !== "gemini" && value !== "groq" && value !== "openrouter") {
+        return json({ error: "Choose Google Gemini, OpenRouter, Groq, or OpenAI" }, 400)
       }
       if (body.key === "google_client_id" && !/^[a-zA-Z0-9._-]+\.apps\.googleusercontent\.com$/.test(value)) {
         return json({ error: "Enter a valid Google OAuth web client ID" }, 400)
@@ -274,6 +316,14 @@ serve(async (req) => {
     if (action === "test_openai" || action === "test_ai_provider") {
       const configuredProvider = await getIntegrationSetting(admin, "ai_provider")
       const provider = careerCoachPrimary(configuredProvider)
+      if (provider === "openrouter") {
+        const apiKey = (await getIntegrationSetting(admin, "openrouter_api_key")) || Deno.env.get("OPENROUTER_API_KEY") || null
+        const configuredModel = (await getIntegrationSetting(admin, "openrouter_model")) || Deno.env.get("OPENROUTER_MODEL") || null
+        const model = validModelId(configuredModel) ? configuredModel : DEFAULT_OPENROUTER_MODEL
+        if (!apiKey) return json({ error: "Save the OpenRouter API key first (free key from openrouter.ai/keys)" }, 400)
+        await testOpenRouter(apiKey, model)
+        return json({ ok: true, provider, model })
+      }
       if (provider === "groq") {
         const apiKey = (await getIntegrationSetting(admin, "groq_api_key")) || Deno.env.get("GROQ_API_KEY") || null
         const configuredModel = await getIntegrationSetting(admin, "groq_model")

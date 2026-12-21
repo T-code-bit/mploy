@@ -56,15 +56,25 @@ const readJsonBody = async (req: Request, maxBytes: number) => {
   }
   return JSON.parse(new TextDecoder().decode(bytes))
 }
-const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds))
 
-// Timeout applies to getting response headers only; once streaming
-// starts the timer is cleared so a long reply is never cut mid-stream.
-const fetchWithHeaderTimeout = async (url: string, init: RequestInit, ms = 25_000) => {
+// Per-provider timeout covers headers AND body: these calls are
+// non-streaming, so a provider that sends headers early then stalls
+// generating would otherwise hang the whole fallback chain. Budgets
+// are deliberately tight (measured 2026-12-21: Gemini configured
+// model hitting 25s timeouts / 429 / 503, OpenRouter free router
+// returning empty replies after long reasoning) so a slow provider
+// falls through quickly instead of making the user wait minutes.
+// Gemini serves in ~3s when healthy but quota-throttled calls hang
+// to the timeout, so 7s fails fast into OpenRouter. OpenRouter free
+// models legitimately take ~9-20s, hence the larger budget.
+const PROVIDER_TIMEOUT_MS = { gemini: 7_000, openrouter: 12_000, groq: 10_000, openai: 10_000 }
+const fetchTextWithTimeout = async (url: string, init: RequestInit, ms: number) => {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), ms)
   try {
-    return await fetch(url, { ...init, signal: controller.signal })
+    const res = await fetch(url, { ...init, signal: controller.signal })
+    const text = await res.text().catch(() => "")
+    return { status: res.status, ok: res.ok, text }
   } finally {
     clearTimeout(timer)
   }
@@ -527,15 +537,17 @@ serve(async (req) => {
     // 503 "model experiencing high demand", the failure that broke
     // the coach) instead of retrying the same overloaded model.
 
-    const tryGemini = async (mode: "configured" | "all" = "all"): Promise<Response | null> => {
-      const apiKey = await getIntegrationSetting(admin, "gemini_api_key")
+    const tryGemini = async (mode: "configured" | "all" | "fallbacks" = "all"): Promise<Response | null> => {
+      const [apiKey, configuredModel] = await Promise.all([
+        getIntegrationSetting(admin, "gemini_api_key"),
+        getIntegrationSetting(admin, "gemini_model"),
+      ])
       if (!apiKey) return null
-      const configuredModel = await getIntegrationSetting(admin, "gemini_model")
       const model = configuredModel && /^[a-zA-Z0-9._:-]{1,100}$/.test(configuredModel)
         ? configuredModel
         : DEFAULT_GEMINI_MODEL
       const contents = await geminiContents(messages)
-      const callGemini = (candidateModel: string) => fetchWithHeaderTimeout(
+      const callGemini = (candidateModel: string) => fetchTextWithTimeout(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent`,
         {
           method: "POST",
@@ -544,23 +556,29 @@ serve(async (req) => {
             systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
             contents,
             generationConfig: {
-              maxOutputTokens: 1200,
+              maxOutputTokens: 900,
               temperature: 0.35,
               thinkingConfig: { thinkingLevel: "minimal" },
             },
           }),
         },
+        PROVIDER_TIMEOUT_MS.gemini,
       )
-      const models = mode === "configured" ? [model] : [...new Set([model, ...GEMINI_MODEL_FALLBACKS])]
+      // "fallbacks" skips the configured model: in the default chain
+      // it already failed as the first step, retrying it here burned
+      // a full timeout before reaching the other models.
+      const models = mode === "configured" ? [model]
+        : mode === "fallbacks" ? GEMINI_MODEL_FALLBACKS.filter((m) => m !== model)
+        : [...new Set([model, ...GEMINI_MODEL_FALLBACKS])]
       for (const candidate of models) {
-        let res: Response
+        let res: { status: number; ok: boolean; text: string }
         try {
           res = await callGemini(candidate)
         } catch (error) {
           console.warn("career-coach Gemini timeout/error:", candidate, error instanceof Error ? error.message : String(error))
           continue
         }
-        const detail = await res.text().catch(() => "")
+        const detail = res.text
         if (res.ok) {
           try {
             const data = JSON.parse(detail)
@@ -580,14 +598,16 @@ serve(async (req) => {
     }
 
     const tryOpenAI = async (): Promise<Response | null> => {
-      const apiKey = await getIntegrationSetting(admin, "openai_api_key")
+      const [apiKey, configuredModel] = await Promise.all([
+        getIntegrationSetting(admin, "openai_api_key"),
+        getIntegrationSetting(admin, "openai_model"),
+      ])
       if (!apiKey) return null
-      const configuredModel = await getIntegrationSetting(admin, "openai_model")
       const model = configuredModel && /^[a-zA-Z0-9._:-]{1,100}$/.test(configuredModel)
         ? configuredModel
         : "gpt-4o-mini"
       const input = await openAIInput(messages)
-      const callOpenAI = () => fetchWithHeaderTimeout("https://api.openai.com/v1/responses", {
+      const callOpenAI = () => fetchTextWithTimeout("https://api.openai.com/v1/responses", {
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -595,22 +615,20 @@ serve(async (req) => {
           instructions: SYSTEM_PROMPT,
           input,
           stream: false,
-          max_output_tokens: 1200,
+          max_output_tokens: 900,
         }),
-      })
-      let res: Response
+      }, PROVIDER_TIMEOUT_MS.openai)
+      // No same-provider retry: a 429 here is usually exhausted
+      // quota (measured credit_balance_exhausted), retrying only
+      // delays the fallback chain.
+      let res: { status: number; ok: boolean; text: string }
       try {
         res = await callOpenAI()
-        if (res.status === 429 || res.status >= 500) {
-          await res.body?.cancel()
-          await wait(900)
-          res = await callOpenAI()
-        }
       } catch (error) {
         console.warn("career-coach OpenAI timeout/error:", error instanceof Error ? error.message : String(error))
         return null
       }
-      const detail = await res.text().catch(() => "")
+      const detail = res.text
       if (res.ok) {
         try {
           const data = JSON.parse(detail)
@@ -630,37 +648,37 @@ serve(async (req) => {
     }
 
     const tryGroq = async (): Promise<Response | null> => {
-      const apiKey = (await getIntegrationSetting(admin, "groq_api_key"))
-        || Deno.env.get("GROQ_API_KEY")
-        || null
+      const [storedKey, storedModel] = await Promise.all([
+        getIntegrationSetting(admin, "groq_api_key"),
+        getIntegrationSetting(admin, "groq_model"),
+      ])
+      const apiKey = storedKey || Deno.env.get("GROQ_API_KEY") || null
       if (!apiKey) return null
-      const configuredModel = (await getIntegrationSetting(admin, "groq_model"))
-        || Deno.env.get("GROQ_MODEL")
-        || null
+      const configuredModel = storedModel || Deno.env.get("GROQ_MODEL") || null
       const model = validModelId(configuredModel) ? configuredModel : DEFAULT_GROQ_MODEL
       const chatMessages = await textOnlyMessages(messages)
       if (!chatMessages) {
         console.warn("career-coach Groq skipped: attachment cannot be read as text")
         return null
       }
-      let res: Response
+      let res: { status: number; ok: boolean; text: string }
       try {
-        res = await fetchWithHeaderTimeout("https://api.groq.com/openai/v1/chat/completions", {
+        res = await fetchTextWithTimeout("https://api.groq.com/openai/v1/chat/completions", {
           method: "POST",
           headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
           body: JSON.stringify({
             model,
             messages: chatMessages,
             stream: false,
-            max_tokens: 1200,
+            max_tokens: 900,
             temperature: 0.35,
           }),
-        })
+        }, PROVIDER_TIMEOUT_MS.groq)
       } catch (error) {
         console.warn("career-coach Groq timeout/error:", error instanceof Error ? error.message : String(error))
         return null
       }
-      const detail = await res.text().catch(() => "")
+      const detail = res.text
       if (res.ok) {
         try {
           const data = JSON.parse(detail)
@@ -679,63 +697,79 @@ serve(async (req) => {
     }
 
     const tryOpenRouter = async (): Promise<Response | null> => {
-      const apiKey = (await getIntegrationSetting(admin, "openrouter_api_key"))
-        || Deno.env.get("OPENROUTER_API_KEY")
-        || null
+      const [storedKey, storedModel] = await Promise.all([
+        getIntegrationSetting(admin, "openrouter_api_key"),
+        getIntegrationSetting(admin, "openrouter_model"),
+      ])
+      const apiKey = storedKey || Deno.env.get("OPENROUTER_API_KEY") || null
       if (!apiKey) return null
-      const configuredModel = (await getIntegrationSetting(admin, "openrouter_model"))
-        || Deno.env.get("OPENROUTER_MODEL")
-        || null
+      const configuredModel = storedModel || Deno.env.get("OPENROUTER_MODEL") || null
       const model = validModelId(configuredModel) ? configuredModel : DEFAULT_OPENROUTER_MODEL
       const chatMessages = await textOnlyMessages(messages)
       if (!chatMessages) {
         console.warn("career-coach OpenRouter skipped: attachment cannot be read as text")
         return null
       }
-      let res: Response
-      try {
-        res = await fetchWithHeaderTimeout("https://openrouter.ai/api/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            "Content-Type": "application/json",
-            "HTTP-Referer": "https://www.go-mploy.com",
-            "X-Title": "M-Ploy",
-          },
-          body: JSON.stringify({
-            model,
-            messages: chatMessages,
-            stream: false,
-            max_tokens: 1200,
-            temperature: 0.35,
-          }),
-        })
-      } catch (error) {
-        console.warn("career-coach OpenRouter timeout/error:", error instanceof Error ? error.message : String(error))
-        return null
-      }
-      const detail = await res.text().catch(() => "")
-      if (res.ok) {
+      // Free router picks a random free model per request, so one
+      // retry on empty/unparseable/embedded-error usually lands on
+      // a different model. No retry on 401/402/429 (key/quota).
+      for (let attempt = 0; attempt < 2; attempt++) {
+        let res: { status: number; ok: boolean; text: string }
         try {
-          const data = JSON.parse(detail)
-          // OpenRouter can return HTTP 200 with an embedded error
-          // (e.g. upstream free-model failure); treat as unavailable.
-          if (data.error) {
-            console.warn("career-coach OpenRouter embedded error:", model, String(data.error?.message ?? "").slice(0, 200))
-            return null
-          }
-          const text = data.choices?.[0]?.message?.content
-          if (typeof text === "string" && text.trim()) return sseTextResponse(text)
-          console.warn("career-coach OpenRouter empty reply:", model)
-        } catch {
-          console.warn("career-coach OpenRouter unparseable reply:", model)
+          res = await fetchTextWithTimeout("https://openrouter.ai/api/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              "Content-Type": "application/json",
+              "HTTP-Referer": "https://www.go-mploy.com",
+              "X-Title": "M-Ploy",
+            },
+            body: JSON.stringify({
+              // No admin-configured model: prefer fast non-reasoning
+              // free models over the random free router, which kept
+              // landing on mandatory-reasoning models that returned
+              // empty/unparseable replies after 12-15s (2026-12-21).
+              ...(configuredModel && validModelId(configuredModel)
+                ? { model }
+                : { models: ["google/gemma-4-26b-a4b-it:free", "google/gemma-4-31b-it:free", DEFAULT_OPENROUTER_MODEL] }),
+              messages: chatMessages,
+              stream: false,
+              max_tokens: 600,
+              temperature: 0.35,
+              // Free router often lands on reasoning models; uncapped
+              // reasoning ate the whole token budget and returned
+              // empty content (measured repeatedly 2026-12-21).
+              reasoning: { effort: "low", exclude: true },
+            }),
+          }, PROVIDER_TIMEOUT_MS.openrouter)
+        } catch (error) {
+          console.warn("career-coach OpenRouter timeout/error:", error instanceof Error ? error.message : String(error))
+          return null
         }
+        const detail = res.text
+        if (res.ok) {
+          try {
+            const data = JSON.parse(detail)
+            // OpenRouter can return HTTP 200 with an embedded error
+            // (e.g. upstream free-model failure); treat as unavailable.
+            if (data.error) {
+              console.warn("career-coach OpenRouter embedded error:", model, String(data.error?.message ?? "").slice(0, 200))
+              continue
+            }
+            const text = data.choices?.[0]?.message?.content
+            if (typeof text === "string" && text.trim()) return sseTextResponse(text)
+            console.warn("career-coach OpenRouter empty reply:", data.model ?? model, data.choices?.[0]?.finish_reason ?? "")
+          } catch {
+            console.warn("career-coach OpenRouter unparseable reply:", model, detail.slice(0, 200))
+          }
+          continue
+        }
+        // 401 (bad key), 402 (no credits), 429 (free-tier daily limit),
+        // 5xx: fall through to the next provider, never surface
+        // provider errors to users.
+        console.warn("career-coach OpenRouter unavailable:", model, res.status, detail.slice(0, 300))
         return null
       }
-      // 401 (bad key), 402 (no credits), 429 (free-tier daily limit),
-      // 5xx: fall through to the next provider, never surface
-      // provider errors to users.
-      console.warn("career-coach OpenRouter unavailable:", model, res.status, detail.slice(0, 300))
       return null
     }
 
@@ -744,16 +778,17 @@ serve(async (req) => {
     // remaining Gemini models, then OpenAI, then canned guidance.
     const attempts = {
       "gemini-configured": () => tryGemini("configured"),
-      "gemini-all": () => tryGemini(),
+      "gemini-all": () => tryGemini(primaryProvider === "gemini" ? "fallbacks" : "all"),
       "openrouter": () => tryOpenRouter(),
       "groq": () => tryGroq(),
       "openai": () => tryOpenAI(),
     } as const
     let upstream: Response | null = null
+    const chainStartedAt = Date.now()
     for (const step of careerCoachChain(primaryProvider)) {
       upstream = await attempts[step]()
       if (upstream) {
-        console.log("career-coach served by:", step)
+        console.log("career-coach served by:", step, `${Date.now() - chainStartedAt}ms`)
         break
       }
     }

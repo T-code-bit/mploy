@@ -4,11 +4,11 @@ M-Ploy ships as:
 
 1. **Android APK** (Capacitor shell around the built web app, bundled assets)
    - Package ID: `com.mploy.app`, app name **M-Ploy App**
-   - Version 1.2.0 (versionCode 4), minSdk 24 (Android 7.0+), targetSdk 35
+   - Version 1.2.1 (versionCode 5), minSdk 24 (Android 7.0+), targetSdk 35
    - Permissions: `INTERNET` + `POST_NOTIFICATIONS` (opt-in reminders). No cleartext traffic, `allowBackup=false`.
    - Download: https://www.go-mploy.com/download/mploy.apk
      (Vercel rewrite → Supabase Storage bucket `app-downloads`, file
-     `mploy-1.2.0.apk`; release metadata incl. SHA-256 in `release.json`
+     `mploy-1.2.1.apk`; release metadata incl. SHA-256 in `release.json`
      in the same bucket, shown on https://www.go-mploy.com/download)
    - App links: `https://www.go-mploy.com/...` opens in the app, verified
      via `public/.well-known/assetlinks.json`.
@@ -87,3 +87,13 @@ plus a server sender. Settings states this honestly.
 App home (greeting, quick actions, featured Kids + Marketplace, latest jobs/events), Kids/Marketplace first-class in More, Kids exit returns to app More, seller dashboard entry, and Contact the developers card (Brian Olela, CTO — call/WhatsApp +254 793 264 418, info@go-mploy.com, Mon–Fri 8–5 EAT) in Home/More/Settings/About. Includes the v1.1.1 Coach close fix.
 
 State persistence: theme, notification prefs, last route (never auth/admin/kids), scroll positions, jobs/shop filters, Coach history (50 msgs, text only), CV draft autosave, Academy progress, notification read state — all on-device localStorage surviving app kill; account/kids/listings data in Supabase re-fetched on launch. Kids active learner stays session-only by design (PIN gate on re-entry).
+
+## v1.2.1
+
+App settings stay in the app (`/app/settings`, `/app/more`,
+`/app/notifications` redirect to website equivalents in a browser;
+`/settings` resolves per surface; website Profile Settings unchanged).
+App home trimmed to greeting, quick actions, featured Kids/Marketplace and
+brief jobs/events — full details and Contact the developers live in More.
+Normal-size social icons (20px glyph, 44px target, verified Be The Leader
+partner accounts only) in website footer/contact and developer card.

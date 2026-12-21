@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import GoogleReCaptcha from "@/components/GoogleReCaptcha";
 import { useCookieConsent } from "@/components/CookieConsent";
+import SocialLinks from "@/components/SocialLinks";
 
 const contactInfo = [
   { icon: Mail, label: "Email", value: "info@go-mploy.com", href: "mailto:info@go-mploy.com" },
@@ -99,6 +100,9 @@ const ContactSection = () => {
                 </div>
               </a>
             ))}
+            <div className="p-5 bg-card rounded-2xl border border-border shadow-card">
+              <SocialLinks />
+            </div>
             <div className="p-5 bg-card rounded-2xl border border-border shadow-card">
               <p className="text-sm font-semibold text-card-foreground mb-1">Business Hours</p>
               <p className="text-sm text-muted-foreground">Mon – Fri: 8:00 AM – 5:00 PM (EAT)</p>

@@ -2,14 +2,13 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   Briefcase, FileText, GraduationCap, Baby, ShoppingBag, CalendarDays, Bot,
-  ChevronRight, MapPin, BadgeCheck, Sparkles, LayoutDashboard,
+  ChevronRight, MapPin, BadgeCheck, Sparkles,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { eventsDb } from "@/lib/events-db";
 import { isFestiveSeason } from "@/lib/festive-season";
 import { Skeleton } from "@/components/ui/skeleton";
-import ContactDevelopers from "@/components/app/ContactDevelopers";
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -20,10 +19,6 @@ const ACTIONS = [
   { href: "/jobs", label: "Jobs", icon: Briefcase, tone: "bg-teal-500/10 text-teal-700 dark:text-teal-300" },
   { href: "/cv-builder", label: "CV Builder", icon: FileText, tone: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300" },
   { href: "/academy", label: "Academy", icon: GraduationCap, tone: "bg-amber-500/10 text-amber-700 dark:text-amber-300" },
-  { href: "/kids", label: "Kids Hub", icon: Baby, tone: "bg-sky-500/10 text-sky-700 dark:text-sky-300" },
-  { href: "/shop", label: "Marketplace", icon: ShoppingBag, tone: "bg-rose-500/10 text-rose-700 dark:text-rose-300" },
-  { href: "/events", label: "Events", icon: CalendarDays, tone: "bg-violet-500/10 text-violet-700 dark:text-violet-300" },
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, tone: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" },
 ];
 
 interface HomeJob { id: string; title: string; company: string; location: string | null; is_verified: boolean | null }
@@ -46,7 +41,7 @@ const AppHome = () => {
     queryFn: async (): Promise<HomeJob[]> => {
       const { data, error } = await supabase.from("jobs")
         .select("id,title,company,location,is_verified")
-        .eq("is_active", true).order("created_at", { ascending: false }).limit(3);
+        .eq("is_active", true).order("created_at", { ascending: false }).limit(2);
       if (error) throw error;
       return (data ?? []) as HomeJob[];
     },
@@ -111,7 +106,7 @@ const AppHome = () => {
         <section className="space-y-3">
           <SectionHead title="Latest verified jobs" href="/jobs" />
           {jobs.isLoading ? (
-            <div className="space-y-2">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-[72px] rounded-3xl" />)}</div>
+            <div className="space-y-2">{[1, 2].map((i) => <Skeleton key={i} className="h-[72px] rounded-3xl" />)}</div>
           ) : jobs.isError ? (
             <div className="rounded-3xl bg-background border border-border p-4 text-sm text-muted-foreground">
               Couldn&apos;t load jobs right now. <button type="button" className="text-primary font-semibold" onClick={() => void jobs.refetch()}>Retry</button>
@@ -162,7 +157,6 @@ const AppHome = () => {
           )}
         </section>
 
-        <ContactDevelopers />
       </div>
     </main>
   );

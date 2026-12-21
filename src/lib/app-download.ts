@@ -1,7 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 
-export const APP_VERSION = "1.2.0";
-export const APP_VERSION_CODE = 4;
+export const APP_VERSION = "1.2.1";
+export const APP_VERSION_CODE = 5;
 export const APP_PACKAGE_ID = "com.mploy.app";
 export const APP_MIN_ANDROID = "Android 7.0 (API 24) or newer";
 export const APK_DOWNLOAD_PATH = "/download/mploy.apk";

@@ -16,6 +16,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
 import { uploadUserFile, validateImageUpload } from "@/lib/file-storage";
 import { useAvatarUrl } from "@/lib/avatar";
+import { isAppMode } from "@/lib/app-shell";
 
 const Profile = () => {
   usePageTitle("Profile Settings");
@@ -33,6 +34,7 @@ const Profile = () => {
   });
 
   const avatarDisplayUrl = useAvatarUrl(form.avatar_url);
+  const appMode = isAppMode();
   const completionFields = ["full_name", "phone", "address", "bio"] as const;
   const completionPercent = useMemo(() => {
     const filled = completionFields.filter((f) => form[f]?.trim()).length;
@@ -122,14 +124,14 @@ const Profile = () => {
 
   return (
     <div className="min-h-screen bg-background bg-mesh">
-      <Navbar />
-      <div className="pt-24 pb-16">
+      {!appMode && <Navbar />}
+      <div className={appMode ? "pt-6 pb-24" : "pt-24 pb-16"}>
         <div className="container mx-auto px-4 max-w-2xl">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
           >
-            <h1 className="font-display text-3xl font-bold text-foreground tracking-tight mb-2">Profile Settings</h1>
+            <h1 className="font-display text-3xl font-bold text-foreground tracking-tight mb-2">{appMode ? "My Profile" : "Profile Settings"}</h1>
             <p className="text-muted-foreground mb-4">Update your professional details.</p>
 
             {!isComplete && (
@@ -223,7 +225,7 @@ const Profile = () => {
           </motion.div>
         </div>
       </div>
-      <Footer />
+      {!appMode && <Footer />}
     </div>
   );
 };

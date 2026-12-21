@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -13,6 +13,7 @@ import ScrollToTop from "@/components/ScrollToTop";
 import PromoBanners from "@/components/PromoBanners";
 import AppDownloadBanner from "@/components/AppDownloadBanner";
 import AppShell from "@/components/app/AppShell";
+import { isAppMode } from "@/lib/app-shell";
 import { BirthdayConfetti } from "@/components/BirthdayCelebration";
 
 // Route-level code splitting: every page loads on demand.
@@ -64,6 +65,19 @@ const DeferredChatbot = () => {
   }, []);
   return ready ? <Suspense fallback={null}><CareerCoachChatbot /></Suspense> : null;
 };
+
+
+/**
+ * App settings stay in the app; the website has its own settings
+ * (Profile Settings at /profile). App-only screens visited in a normal
+ * browser redirect to their website equivalent instead of rendering
+ * app chrome/settings on the website.
+ */
+const AppOnly = ({ websiteTo, children }: { websiteTo: string; children: React.ReactNode }) =>
+  isAppMode() ? <>{children}</> : <Navigate to={websiteTo} replace />;
+
+/** /settings resolves per surface: app settings in the app, website profile settings in a browser. */
+const SettingsRedirect = () => <Navigate to={isAppMode() ? "/app/settings" : "/profile"} replace />;
 
 const queryClient = new QueryClient();
 
@@ -164,9 +178,10 @@ const App = () => (
               </Route>
               <Route path="/download" element={<DownloadPage />} />
               <Route path="/app" element={<DownloadPage />} />
-              <Route path="/app/settings" element={<AppSettings />} />
-              <Route path="/app/more" element={<AppMore />} />
-              <Route path="/app/notifications" element={<AppNotifications />} />
+              <Route path="/settings" element={<SettingsRedirect />} />
+              <Route path="/app/settings" element={<AppOnly websiteTo="/profile"><AppSettings /></AppOnly>} />
+              <Route path="/app/more" element={<AppOnly websiteTo="/"><AppMore /></AppOnly>} />
+              <Route path="/app/notifications" element={<AppOnly websiteTo="/dashboard"><AppNotifications /></AppOnly>} />
               <Route path="/events" element={<Events />} />
               <Route path="/events/:slug" element={<EventDetail />} />
               <Route path="/shop" element={<Shop />} />

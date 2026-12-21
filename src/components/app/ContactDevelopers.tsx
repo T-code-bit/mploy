@@ -3,6 +3,7 @@ import {
   CTO_NAME, CTO_ROLE, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_TEL,
   CONTACT_WHATSAPP_URL, CONTACT_EMAIL, CONTACT_EMAIL_URL, CONTACT_HOURS,
 } from "@/lib/contact";
+import SocialLinks from "@/components/SocialLinks";
 
 /** "Contact the developers" card — quick inquiries straight to the CTO. */
 const ContactDevelopers = ({ className = "" }: { className?: string }) => (
@@ -36,6 +37,7 @@ const ContactDevelopers = ({ className = "" }: { className?: string }) => (
         <span className="font-normal text-muted-foreground text-[11px] break-all text-center">{CONTACT_EMAIL}</span>
       </a>
     </div>
+    <SocialLinks className="mt-4" />
   </section>
 );
 

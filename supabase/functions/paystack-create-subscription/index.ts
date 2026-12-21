@@ -54,6 +54,11 @@ serve(async (req) => {
     if (!plansRes.ok || !plansJson.status) throw new Error("Paystack could not load subscription plans");
     const existing = plansJson?.data?.find((p: any) => p.name === planKey);
     if (existing) {
+      // A same-named plan with a different amount/currency must never be
+      // reused for checkout (e.g. created manually in the Paystack dashboard).
+      if (Number(existing.amount) !== t.amount || String(existing.currency || "KES").toUpperCase() !== "KES") {
+        throw new Error("Existing Paystack plan does not match the expected KES amount");
+      }
       planCode = existing.plan_code;
     } else {
       const createPlan = await fetch("https://api.paystack.co/plan", {

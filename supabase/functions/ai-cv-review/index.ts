@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 import { getIntegrationSetting } from "../_shared/integration-settings.ts";
+import { activeTier } from "../_shared/security.ts";
 
 const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash";
 const GEMINI_MODEL_FALLBACKS = [DEFAULT_GEMINI_MODEL, "gemini-3.6-flash", "gemini-3.1-flash-lite"];
@@ -55,6 +56,15 @@ serve(async (req) => {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+    // Server-side tier check: AI CV review is a Premium feature
+    // (src/lib/subscription.ts limits.cvReview / atsScore). The browser gate
+    // is UX only; this is the enforcement point.
+    if ((await activeTier(admin, userData.user.id)) !== "premium") {
+      return new Response(
+        JSON.stringify({ error: "AI CV review requires a Premium plan.", code: "premium_required" }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
     }
     const { data: allowed, error: quotaError } = await admin.rpc("consume_career_coach_quota", {
       p_user_id: userData.user.id,

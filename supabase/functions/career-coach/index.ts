@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2.57.2"
 import { getIntegrationSetting } from "../_shared/integration-settings.ts"
+import { activeTier } from "../_shared/security.ts"
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -430,12 +431,28 @@ serve(async (req) => {
     const { data: userData, error: userError } = await admin.auth.getUser(token)
     if (userError || !userData.user) return json({ error: "Sign in to use M-Ploy Coach." }, 401)
 
+    // Server-side tier check: career coaching is a Premium feature, so free
+    // and Basic accounts get a small hourly allowance and Premium the full
+    // quota (src/lib/subscription.ts). Admins count as Premium.
+    const tier = await activeTier(admin, userData.user.id)
+    const hourlyLimit = tier === "premium" ? 20 : tier === "basic" ? 10 : 5
     const { data: allowed, error: quotaError } = await admin.rpc("consume_career_coach_quota", {
       p_user_id: userData.user.id,
-      p_limit: 20,
+      p_limit: hourlyLimit,
     })
     if (quotaError) throw quotaError
-    if (!allowed) return busy()
+    if (!allowed) {
+      return json(
+        {
+          error: tier === "premium"
+            ? "You have reached the hourly coaching limit. Please try again later."
+            : "You have reached the free hourly coaching limit. Upgrade to Premium for more coaching.",
+          code: "quota_exceeded",
+          tier,
+        },
+        429,
+      )
+    }
 
     const contentLength = Number(req.headers.get("content-length") || 0)
     if (contentLength > 8 * 1024 * 1024) {

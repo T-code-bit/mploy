@@ -1,9 +1,11 @@
 import { useState, useEffect } from "react";
 import { ArrowUp } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { isAppMode } from "@/lib/app-shell";
 
 const BackToTop = () => {
   const [visible, setVisible] = useState(false);
+  const [appMode] = useState(isAppMode);
 
   useEffect(() => {
     const onScroll = () => setVisible(window.scrollY > 400);
@@ -11,6 +13,7 @@ const BackToTop = () => {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  if (appMode) return null; // overlaps the app tab bar (Brian, More screen)
   return (
     <AnimatePresence>
       {visible && (

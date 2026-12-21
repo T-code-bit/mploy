@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildSettingsList,
+  PROVIDER_SETTINGS,
+} from "../../supabase/functions/_shared/provider-settings";
+
+const readValue = async () => "plain-value";
+
+describe("admin integration settings list", () => {
+  it("ignores legacy unknown rows instead of crashing on undefined metadata", async () => {
+    const settings = await buildSettingsList(
+      [
+        { setting_key: "stripe_secret_key", encrypted_value: null, updated_at: "2026-08-22" },
+        { setting_key: "gemini_api_key", encrypted_value: "enc", updated_at: "2026-10-13" },
+      ],
+      readValue,
+    );
+    expect(settings.find((s) => s.key === "gemini_api_key")).toMatchObject({
+      configured: true,
+      secret: true,
+      value: null,
+    });
+    expect(settings.some((s) => (s.key as string) === "stripe_secret_key")).toBe(false);
+  });
+
+  it("always returns every known setting with defaults when rows are missing", async () => {
+    const settings = await buildSettingsList([], readValue);
+    expect(settings).toHaveLength(Object.keys(PROVIDER_SETTINGS).length);
+    for (const setting of settings) {
+      expect(setting.configured).toBe(false);
+      expect(setting.updated_at).toBe("");
+      expect(setting.value).toBeNull();
+      expect(typeof setting.secret).toBe("boolean");
+    }
+    expect(settings.find((s) => s.key === "openrouter_api_key")?.secret).toBe(true);
+    expect(settings.find((s) => s.key === "groq_api_key")?.secret).toBe(true);
+  });
+
+  it("handles null rows and only exposes non-secret values", async () => {
+    const settings = await buildSettingsList(null, readValue);
+    expect(settings.length).toBeGreaterThan(0);
+    const withValue = await buildSettingsList(
+      [{ setting_key: "ai_provider", encrypted_value: "enc", updated_at: "2026-10-13" }],
+      readValue,
+    );
+    expect(withValue.find((s) => s.key === "ai_provider")?.value).toBe("plain-value");
+  });
+});

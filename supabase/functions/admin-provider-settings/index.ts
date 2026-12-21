@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2.57.2"
 import { encryptSetting, getIntegrationSetting } from "../_shared/integration-settings.ts"
 import { careerCoachPrimary, DEFAULT_GROQ_MODEL, DEFAULT_OPENROUTER_MODEL, validModelId } from "../_shared/provider-chain.ts"
+import { buildSettingsList, isProviderSettingKey } from "../_shared/provider-settings.ts"
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -9,29 +10,7 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 }
 
-const SETTINGS = {
-  resend_api_key: { secret: true },
-  resend_from_email: { secret: false },
-  paystack_secret_key: { secret: true },
-  recaptcha_secret_key: { secret: true },
-  ai_provider: { secret: false },
-  openai_api_key: { secret: true },
-  openai_model: { secret: false },
-  gemini_api_key: { secret: true },
-  gemini_model: { secret: false },
-  openrouter_api_key: { secret: true },
-  openrouter_model: { secret: false },
-  groq_api_key: { secret: true },
-  groq_model: { secret: false },
-  google_client_id: { secret: false },
-  google_client_secret: { secret: true },
-  google_allowed_origins: { secret: false },
-  app_url: { secret: false },
-} as const
-
 const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash"
-
-type SettingKey = keyof typeof SETTINGS
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -39,8 +18,7 @@ const json = (body: unknown, status = 200) =>
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   })
 
-const isSettingKey = (value: unknown): value is SettingKey =>
-  typeof value === "string" && value in SETTINGS
+const isSettingKey = isProviderSettingKey
 
 async function resendEmail(apiKey: string, from: string, to: string) {
   const response = await fetch("https://api.resend.com/emails", {
@@ -249,19 +227,7 @@ serve(async (req) => {
         .order("setting_key")
       if (error) throw error
 
-      const rows = await Promise.all((data ?? []).map(async (row: { setting_key: SettingKey; encrypted_value: string | null; updated_at: string }) => {
-        const metadata = SETTINGS[row.setting_key]
-        const value = !metadata.secret && row.encrypted_value
-          ? await getIntegrationSetting(admin, row.setting_key)
-          : null
-        return {
-          key: row.setting_key,
-          configured: Boolean(row.encrypted_value),
-          updated_at: row.updated_at,
-          value,
-          secret: metadata.secret,
-        }
-      }))
+      const rows = await buildSettingsList(data ?? [], (key) => getIntegrationSetting(admin, key))
       return json({ settings: rows })
     }
 

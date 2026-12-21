@@ -1,5 +1,11 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
+import { AttemptLimiter, clientIp, constantTimeEqual } from "../_shared/security.ts";
+
+// Per-isolate lockouts (defence-in-depth; see _shared/security.ts): one for
+// employer-code guessing, one for password guessing per email+IP.
+const codeLimiter = new AttemptLimiter(5, 15 * 60 * 1000);
+const loginLimiter = new AttemptLimiter(10, 15 * 60 * 1000);
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -19,6 +25,15 @@ const json = (body: unknown, status = 200) =>
 const cleanEmail = (value: unknown) => String(value || "").trim().toLowerCase();
 const cleanText = (value: unknown) => String(value || "").trim();
 const safeRole = (value: unknown): AppRole => (value === "employer" ? "employer" : "job_seeker");
+
+const employerCodeOk = async (req: Request, supplied: unknown): Promise<boolean> => {
+  const ip = clientIp(req);
+  if (!EMPLOYER_ACCESS_CODE || codeLimiter.retryAfterMs(ip) > 0) return false;
+  const ok = await constantTimeEqual(cleanText(supplied), EMPLOYER_ACCESS_CODE);
+  if (ok) codeLimiter.recordSuccess(ip);
+  else codeLimiter.recordFailure(ip);
+  return ok;
+};
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -61,14 +76,15 @@ serve(async (req) => {
       const roles = (data ?? []).map((row: { role: string }) => row.role);
       if (roles.includes("admin")) return "admin";
       if (roles.includes("employer")) return "employer";
-      if (authUser.user_metadata?.role === "employer") return "employer";
+      // Never trust user_metadata.role: it is user-editable via the Auth API.
+      // Employer is granted only via the access code above or by an admin.
       return "job_seeker";
     };
 
     const signIn = async () => {
       const { data, error } = await anon.auth.signInWithPassword({ email, password });
       if (error || !data.session || !data.user) {
-        return { error: error?.message || "Unable to sign in", status: 401 };
+        return { error: "Invalid email or password", status: 401 };
       }
       return { data };
     };
@@ -77,7 +93,7 @@ serve(async (req) => {
       if (role !== "employer") {
         return json({ error: "Job seeker sign-up must use Supabase Auth directly" }, 400);
       }
-      if (role === "employer" && (!EMPLOYER_ACCESS_CODE || cleanText(body.employerCode) !== EMPLOYER_ACCESS_CODE)) {
+      if (role === "employer" && !(await employerCodeOk(req, body.employerCode))) {
         return json({ error: "Invalid employer access code" }, 403);
       }
 
@@ -89,7 +105,7 @@ serve(async (req) => {
       });
 
       if (createError && !createError.message.toLowerCase().includes("already")) {
-        return json({ error: createError.message }, 400);
+        return json({ error: "Unable to create account. If you already have an account, sign in instead." }, 400);
       }
 
       const signedIn = await signIn();
@@ -108,11 +124,17 @@ serve(async (req) => {
     }
 
     if (action === "login") {
-      if (role === "employer" && (!EMPLOYER_ACCESS_CODE || cleanText(body.employerCode) !== EMPLOYER_ACCESS_CODE)) {
+      if (role === "employer" && !(await employerCodeOk(req, body.employerCode))) {
         return json({ error: "Invalid employer access code" }, 403);
+      }
+      const loginKey = `${clientIp(req)}:${email}`;
+      if (loginLimiter.retryAfterMs(loginKey) > 0) {
+        return json({ error: "Too many attempts. Try again later." }, 429);
       }
 
       const signedIn = await signIn();
+      if (signedIn.error) loginLimiter.recordFailure(loginKey);
+      else loginLimiter.recordSuccess(loginKey);
       if (signedIn.error) return json({ error: signedIn.error }, signedIn.status);
       if (!signedIn.data) return json({ error: "Unable to sign in" }, 401);
       const sessionData = signedIn.data;
@@ -137,6 +159,7 @@ serve(async (req) => {
 
     return json({ error: "Unsupported auth action" }, 400);
   } catch (err) {
-    return json({ error: err instanceof Error ? err.message : "Authentication failed" }, 500);
+    console.error("account-auth error:", err instanceof Error ? err.message : err);
+    return json({ error: "Authentication failed" }, 500);
   }
 });

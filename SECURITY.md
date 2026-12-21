@@ -67,3 +67,61 @@ If you abide by these guidelines during your research, we will not pursue legal 
 
 Copyright © 2026 Tribal Tech Nexus / go-mploy.com. All rights reserved.
 
+
+
+---
+
+## Operator security notes
+
+### Secrets and access codes
+
+- Only public values may be `VITE_`-prefixed (they ship in the browser
+  bundle). Access codes, service-role keys, and provider secrets belong in
+  Supabase Edge Function secrets or the encrypted Admin → Integrations
+  store -- never in Vercel, never in git. `.env.example` and
+  `.env.secrets.example` contain placeholders only.
+- **Rotate now:** an employer access code was previously committed in
+  `.env.example`. Treat all existing `ADMIN_ACCESS_CODE` /
+  `EMPLOYER_ACCESS_CODE` values as compromised:
+  1. Generate new long random codes (password manager or
+     `openssl rand -base64 24`).
+  2. `supabase secrets set ADMIN_ACCESS_CODE="..." EMPLOYER_ACCESS_CODE="..."`
+     and redeploy functions (`bun deploy-edge-functions.js`).
+  3. Audit who holds `admin`/`employer` roles and revoke rogues -- queries
+     are in the header of
+     `supabase/migrations/20261221180000_security_hardening.sql`.
+  4. Purge the old values from git history (e.g. `git filter-repo`) and
+     force-push, then have collaborators re-clone. History rewriting does
+     not un-leak a code; rotation in step 2 is the actual fix.
+  5. If `ADMIN_PASSWORD` was ever shared the same way, rotate it too.
+- Access-code endpoints compare codes in constant time and lock out after
+  repeated failures, but the lockout is per Edge Function isolate. Long
+  random codes are the primary defence; do not use short or memorable codes.
+
+### Roles and data access
+
+- Signup always creates a `job_seeker`. `employer` is granted only via the
+  server-side employer access code (or by an admin); `admin` only via the
+  admin access code (or by an existing admin). Signup metadata roles are
+  ignored, and `user_metadata.role` is never trusted.
+- `supabase/migrations/` is the single canonical migration chain.
+  `drizzle/migrations/` is legacy and must not be applied on top of it.
+- Payments are Paystack-only (KES 999 Basic / KES 1,999 Premium). The
+  webhook verifies the HMAC signature and asserts amount/currency before
+  activating a tier. There is no Stripe or Clerk integration.
+- Premium AI features are enforced server-side: AI CV review requires an
+  active Premium subscription; Career Coach quotas scale by tier.
+- Newsletter mail carries a per-subscriber unsubscribe token
+  (`newsletter-unsubscribe` Edge Function); unsubscribed addresses are
+  excluded from job-alert fan-out.
+
+### Deploying security fixes
+
+```bash
+supabase link --project-ref <project-ref>
+supabase db push                 # applies supabase/migrations/*
+bun deploy-edge-functions.js     # deploys functions (skips removed ones)
+```
+
+Then run the privileged-role audit query from the security-hardening
+migration header before considering the incident closed.

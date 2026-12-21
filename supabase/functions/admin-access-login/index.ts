@@ -1,5 +1,10 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
+import { AttemptLimiter, clientIp, constantTimeEqual } from "../_shared/security.ts";
+
+// Per-isolate lockout (defence-in-depth; see _shared/security.ts). The code
+// itself must be long/random and rotated -- see SECURITY.md.
+const limiter = new AttemptLimiter(5, 15 * 60 * 1000);
 
 const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -86,11 +91,18 @@ serve(async (req) => {
       return json({ error: "Admin authentication is not configured" }, 503, origin);
     }
 
+    if (req.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
+    const ip = clientIp(req);
+    if (limiter.retryAfterMs(ip) > 0) {
+      return json({ error: "Too many attempts. Try again later." }, 429, origin);
+    }
     const { code } = await req.json().catch(() => ({}));
     const trimmedCode = String(code || "").trim();
-    if (trimmedCode !== ADMIN_ACCESS_CODE) {
+    if (!(await constantTimeEqual(trimmedCode, ADMIN_ACCESS_CODE))) {
+      limiter.recordFailure(ip);
       return json({ error: "Invalid access code" }, 401, origin);
     }
+    limiter.recordSuccess(ip);
 
     const anon = createAnonClient();
 
@@ -157,7 +169,7 @@ serve(async (req) => {
 
     return sessionResponse(signIn.session, origin);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return json({ error: msg }, 500, origin);
+    console.error("admin-access-login error:", err instanceof Error ? err.message : err);
+    return json({ error: "Unable to start admin session" }, 500, origin);
   }
 });

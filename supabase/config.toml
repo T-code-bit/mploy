@@ -17,3 +17,5 @@ project_id = "nlfokrpapmzgazcwfgcp"
     verify_jwt = false
   [functions.verify-recaptcha]
     verify_jwt = false
+  [functions.newsletter-unsubscribe]
+    verify_jwt = false

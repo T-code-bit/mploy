@@ -11,7 +11,6 @@ const corsHeaders = {
 const SETTINGS = {
   resend_api_key: { secret: true },
   resend_from_email: { secret: false },
-  stripe_secret_key: { secret: true },
   paystack_secret_key: { secret: true },
   recaptcha_secret_key: { secret: true },
   ai_provider: { secret: false },
@@ -138,10 +137,8 @@ async function testGemini(apiKey: string, model: string) {
   throw new Error("Google Gemini is currently unavailable. Try the test again shortly.")
 }
 
-async function testPaymentKey(provider: "Paystack" | "Stripe", apiKey: string) {
-  const response = provider === "Paystack"
-    ? await fetch("https://api.paystack.co/balance", { headers: { Authorization: `Bearer ${apiKey}` } })
-    : await fetch("https://api.stripe.com/v1/account", { headers: { Authorization: `Bearer ${apiKey}` } })
+async function testPaymentKey(provider: "Paystack", apiKey: string) {
+  const response = await fetch("https://api.paystack.co/balance", { headers: { Authorization: `Bearer ${apiKey}` } })
   if (response.ok) return
   const detail = await response.text()
   console.error(`${provider} key test error:`, response.status, detail.slice(0, 300))
@@ -273,12 +270,10 @@ serve(async (req) => {
 
     if (action === "test_payments") {
       const paystackKey = await getIntegrationSetting(admin, "paystack_secret_key")
-      const stripeKey = await getIntegrationSetting(admin, "stripe_secret_key")
-      if (!paystackKey && !stripeKey) return json({ error: "Save a Paystack or Stripe key first" }, 400)
+      if (!paystackKey) return json({ error: "Save a Paystack key first" }, 400)
       const checks = [
-        paystackKey ? { provider: "Paystack" as const, promise: testPaymentKey("Paystack", paystackKey) } : null,
-        stripeKey ? { provider: "Stripe" as const, promise: testPaymentKey("Stripe", stripeKey) } : null,
-      ].filter((check): check is { provider: "Paystack" | "Stripe"; promise: Promise<void> } => Boolean(check))
+        { provider: "Paystack" as const, promise: testPaymentKey("Paystack", paystackKey) },
+      ]
       const settled = await Promise.allSettled(checks.map((check) => check.promise))
       const results = checks.map((check, index) => ({
         provider: check.provider,

@@ -1,90 +1,83 @@
 # M-Ploy: Employability Platform
 
-
-[![Live Site](https://img.shields.io/badge/Live-gomploy.com-blue?style=for-the-badge)](https://go-mploy.com)
+[![Live Site](https://img.shields.io/badge/Live-www.go--mploy.com-blue?style=for-the-badge)](https://www.go-mploy.com)
 [![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?logo=typescript&logoColor=white&style=for-the-badge)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB&style=for-the-badge)](https://reactjs.org/)
 [![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?logo=supabase&logoColor=white&style=for-the-badge)](https://supabase.com/)
 
-**An employability platform founded by Cavin Apodo the CEO at Be the Leader(BTL) connecting job seekers with quality employment opportunities while building essential skills.**
+**An employability platform founded by Cavin Apodo, CEO at Be The Leader (BTL), connecting Kenyan job seekers with employers while building essential skills.**
 
 ---
 
-## 🎯 What is M-Ploy?
+## What is M-Ploy?
 
-M-Ploy is an employability platform designed to help job seekers gain in-demand skills and match with suitable employers. Using ATS (Applicant Tracking System) technology, we ensure transparent hiring and fair candidate selection.
+M-Ploy helps job seekers find reviewed job listings, build ATS-friendly CVs, track applications and learn employability skills. Employers post roles and manage applicants in one pipeline. The platform also includes **M-Ploy Kids** (parent-supervised learning for children) and a **marketplace** where approved sellers list products.
 
-### ⭐ Who Benefits?
+### Who benefits?
 
-| 💼 Job Seekers | 🏢 Employers |
+| Job Seekers | Employers |
 |---|---|
-| Find verified job opportunities | Post quality job openings |
-| Build professional CVs | Discover top talent |
-| Gain in-demand skills | Streamline hiring process |
-| Get matched intelligently | Reduce hiring time |
+| Browse job listings reviewed before publishing (verified listings carry a badge) | Post job openings |
+| Build ATS-friendly CVs with score reports | Manage applicants from pending to hired |
+| Learn with the Ready-to-Work Academy | Reach Kenyan talent |
+| Track every application | Verified badge for listings that pass our checks |
 
-### 🚀 Key Features
-- **AI-Powered CV Analysis** - Smart matching with job opportunities (95% pass rate)
-- **Skills Academy** - 50+ self-paced courses on communication, digital literacy & professional development
-- **Employer Dashboard** - Streamlined candidate management for hiring teams
-- **Verified Listings** - Quality job postings from trusted employers, zero scams
-- **TrustBadges** - Verifiable credentials for completed training modules
-- **Real-time Notifications** - Stay updated on applications and opportunities
+### Key features
+
+- **Reviewed job listings** — listings are checked before publishing; those that pass verification show a Verified badge. Always check the badge and never pay anyone to apply.
+- **ATS CV builder** — 6 templates with keyword/match scoring. CV export costs **KES 10 per CV on every plan, including Premium**.
+- **Ready-to-Work Academy** — 8 self-paced courses (CV writing, interviews, communication, etiquette, personal branding, job search, freelancing, digital literacy) with lessons unlocked by plan: 3 free, 10 on Basic, all on Premium.
+- **Employer dashboard** — post roles and manage the applicant pipeline.
+- **Subscriptions via Paystack** — Free, Basic (KES 999/month) and Premium (KES 1,999/month), payable by M-Pesa, card and other Paystack methods. Features marked "coming soon" in pricing are not part of today's price.
+- **M-Ploy Kids** — age-tiered learning and quizzes under a parent/guardian account.
+- **Marketplace** — shop from approved sellers; sellers register and manage listings from their dashboard.
+- **Reviews** — community stories read by our team before publishing.
+
+### Authentication
+
+Email/password and Google sign-in run on **Supabase Auth**. Roles (job seeker, employer, admin) are assigned server-side in the `user_roles` table; employer and admin access additionally require access codes issued by M-Ploy.
 
 ---
 
-## 🛠️ Tech Stack
+## Tech stack
 
 | Layer | Technologies |
 |---|---|
-| **Frontend** | React 18 • TypeScript • Vite �� Tailwind CSS • Shadcn/UI |
-| **Backend** | Supabase • PostgreSQL • Edge Functions |
-| **Quality** | Vitest • Playwright • ESLint |
+| **Frontend** | React 18 • TypeScript • Vite • Tailwind CSS • shadcn/ui |
+| **Backend** | Supabase (PostgreSQL, Auth, Storage, Edge Functions) • Paystack |
+| **Quality** | Vitest • Playwright • ESLint • GitHub Actions CI |
 
 ---
 
-## 💡 Why M-Ploy?
+## Development
 
-✅ **For Job Seekers**
-- 95% CV success rate with AI-powered analysis
-- Learn skills employers actually need
-- No scam job listings - verified employers only
-- Free & premium options available
+This project uses [Bun](https://bun.sh).
 
-✅ **For Employers**
-- Access pre-screened, skilled candidates
-- Reduce recruitment time by 50%
-- Transparent hiring process
-- Quality over quantity
+```bash
+bun install            # install dependencies
+bun run dev            # start the dev server
+bun run lint           # ESLint
+bun run typecheck      # tsc --noEmit
+bun run test           # Vitest unit tests
+bun run build          # production build
+bun run preview        # preview the production build
+```
 
----
+### End-to-end smoke tests (Playwright)
 
-## 🌟 Impact
+```bash
+bunx playwright install chromium   # once
+bunx playwright test               # builds + previews locally, then runs e2e/smoke.spec.ts
+PLAYWRIGHT_BASE_URL=https://www.go-mploy.com bunx playwright test   # against a deployment
+```
 
-- **🇰🇪 Kenya-First Initiative** - Built to empower African job seekers
-- **Youth Empowerment** - Focus on bridging the employability gap
-- **Transparent Hiring** - Zero ghost postings, verified employers
-- **Skill Development** - Career growth beyond just job placement
-
----
-
-## 🔗 Quick Links
-- **Mploy Live Site:** [Tap Here](https://go-mploy.com)
-- **Mploy GitHub Repository:** [Tap Here for Github Repository](https://github.com/T-code-bit/mploy)
-- **Topics:** Employment • Job Search • Youth Empowerment • Web Development
+CI (`.github/workflows/ci.yml`) runs install, lint, typecheck, unit tests and build on every push to `main` and on pull requests.
 
 ---
 
-<div align="center">
+## Links
 
-### 🚀 Ready to transform your career feel free to reach out?
+- **Live site:** [www.go-mploy.com](https://www.go-mploy.com)
+- **Repository:** [github.com/T-code-bit/mploy](https://github.com/T-code-bit/mploy)
 
-
-[Visit M-Ploy](https://go-mploy.com) | [Explore Code](https://github.com/T-code-bit/mploy)
-
-**Made to empower job seekers worldwide** 🌍
-
-
-
-</div>
-
+**Made in Kenya, for Kenyan talent.**

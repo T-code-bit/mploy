@@ -119,6 +119,12 @@ const CareerCoachChatbot = () => {
   }, [messages, loading]);
 
   useEffect(() => {
+    const openCoach = () => setOpen(true);
+    window.addEventListener("mploy:open-coach", openCoach);
+    return () => window.removeEventListener("mploy:open-coach", openCoach);
+  }, []);
+
+  useEffect(() => {
     if (open) setTimeout(() => inputRef.current?.focus(), 100);
   }, [open]);
 
@@ -241,7 +247,7 @@ const CareerCoachChatbot = () => {
         whileHover={{ scale: 1.08 }}
         whileTap={{ scale: 0.95 }}
         onClick={() => setOpen((o) => !o)}
-        className="fixed bottom-6 right-6 z-[60] flex items-center justify-center"
+        data-coach-launcher className="fixed bottom-6 right-6 z-[60] flex items-center justify-center"
         aria-label={open ? "Close M-Ploy Coach chat" : "Open M-Ploy Coach chat"}
         aria-expanded={open}
       >

@@ -64,7 +64,7 @@ const Footer = () => {
   };
 
   return (
-    <footer className="relative border-t border-border bg-card">
+    <footer data-website-chrome className="relative border-t border-border bg-card">
       <FestiveLights className="festive-lights-top" />
       <div className="container mx-auto px-4 py-16">
         <div className="grid grid-cols-2 md:grid-cols-12 gap-8">

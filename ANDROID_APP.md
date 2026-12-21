@@ -4,11 +4,11 @@ M-Ploy ships as:
 
 1. **Android APK** (Capacitor shell around the built web app, bundled assets)
    - Package ID: `com.mploy.app`, app name **M-Ploy App**
-   - Version 1.0.0 (versionCode 1), minSdk 24 (Android 7.0+), targetSdk 35
-   - Permissions: `INTERNET` only. No cleartext traffic, `allowBackup=false`.
+   - Version 1.1.0 (versionCode 2), minSdk 24 (Android 7.0+), targetSdk 35
+   - Permissions: `INTERNET` + `POST_NOTIFICATIONS` (opt-in reminders). No cleartext traffic, `allowBackup=false`.
    - Download: https://www.go-mploy.com/download/mploy.apk
      (Vercel rewrite → Supabase Storage bucket `app-downloads`, file
-     `mploy-1.0.0.apk`; release metadata incl. SHA-256 in `release.json`
+     `mploy-1.1.0.apk`; release metadata incl. SHA-256 in `release.json`
      in the same bucket, shown on https://www.go-mploy.com/download)
    - App links: `https://www.go-mploy.com/...` opens in the app, verified
      via `public/.well-known/assetlinks.json`.
@@ -61,3 +61,23 @@ listing, privacy policy URL (already live) and an AAB build
 (`./gradlew bundleRelease`) signed with the same keystore. The iOS native
 app needs a Mac + Apple Developer account; until then iOS users install
 the PWA via Safari → Share → Add to Home Screen (documented on /download).
+
+## App shell (v1.1.0)
+
+Installed app (APK + standalone PWA) gets native chrome the website does
+not: top app bar (logo, refresh, notification bell with unread badge,
+profile), bottom tab bar (Home / Jobs / Academy / Coach / More, safe-area
+insets, haptics), offline banner, and website Navbar/Footer hidden.
+Hidden on Kids/Admin/auth flows. Routes: `/app/more`, `/app/settings`
+(notification toggles persisted locally, dark mode, cache clear, update
+check, share, sign out), `/app/notifications` (in-app inbox: app updates
+from release.json + published events; no per-user table yet).
+
+Updates: native app compares its version with `release.json` and banners
+a download link; PWA prompts refresh when a new service worker installs.
+
+Notifications: opt-in local reminders via Capacitor LocalNotifications
+(Academy daily 09:00, events Mondays 09:00; tap deep-links in-app).
+Remote push is scaffolded (`@capacitor/push-notifications`) but NOT live:
+it needs a Firebase project — `google-services.json` in `android/app/`
+plus a server sender. Settings states this honestly.

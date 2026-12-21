@@ -8,7 +8,7 @@
  * - API/auth/payment traffic (Supabase, Paystack, Google): network-only,
  *   never cached. POSTs are never intercepted.
  */
-const VERSION = "mploy-v1";
+const VERSION = "mploy-v2";
 const SHELL_CACHE = `${VERSION}-shell`;
 const STATIC_CACHE = `${VERSION}-static`;
 const SHELL_URLS = ["/", "/offline.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
@@ -87,4 +87,17 @@ self.addEventListener("fetch", (event) => {
       }),
     );
   }
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const href = (event.notification.data && event.notification.data.href) || "/app/notifications";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ("focus" in client) { client.navigate(href); return client.focus(); }
+      }
+      return self.clients.openWindow(href);
+    }),
+  );
 });

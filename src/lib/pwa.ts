@@ -60,7 +60,16 @@ export const registerServiceWorker = (): void => {
   if (!("serviceWorker" in navigator)) return;
   if (window.location.protocol !== "https:" && window.location.hostname !== "localhost") return;
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
+    navigator.serviceWorker.register("/sw.js", { scope: "/" }).then((reg) => {
+      reg.addEventListener("updatefound", () => {
+        const worker = reg.installing;
+        worker?.addEventListener("statechange", () => {
+          if (worker.state === "installed" && navigator.serviceWorker.controller) {
+            window.dispatchEvent(new Event("mploy:sw-update"));
+          }
+        });
+      });
+    }).catch(() => {
       // Offline support is progressive enhancement; never break the app.
     });
   });

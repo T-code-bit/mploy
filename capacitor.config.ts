@@ -25,6 +25,14 @@ const config: CapacitorConfig = {
       androidScaleType: "CENTER_CROP",
       showSpinner: false,
     },
+    LocalNotifications: {
+      smallIcon: "ic_stat_icon_config_sample",
+      iconColor: "#0f766e",
+      presentationOptions: ["badge", "sound", "banner", "list"],
+    },
+    PushNotifications: {
+      presentationOptions: ["badge", "sound", "alert"],
+    },
     StatusBar: {
       style: "LIGHT",
       backgroundColor: "#ffffff",

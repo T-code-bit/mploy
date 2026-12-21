@@ -14,6 +14,7 @@ const INTERNAL_HOSTS = new Set(["www.go-mploy.com", "go-mploy.com", "localhost"]
  *   system browser / target app instead of trapping the user in the WebView.
  */
 export const initNativeShell = (): void => {
+  void import("@/lib/notifications").then((m) => m.initNotificationTaps()).catch(() => undefined);
   if (!Capacitor.isNativePlatform()) return;
 
   void StatusBar.setStyle({ style: Style.Light }).catch(() => undefined);

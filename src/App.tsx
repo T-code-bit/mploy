@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -10,9 +10,9 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import CookieConsent from "@/components/CookieConsent";
 import BackToTop from "@/components/BackToTop";
 import ScrollToTop from "@/components/ScrollToTop";
-import CareerCoachChatbot from "@/components/CareerCoachChatbot";
 import PromoBanners from "@/components/PromoBanners";
 import AppDownloadBanner from "@/components/AppDownloadBanner";
+import AppShell from "@/components/app/AppShell";
 import { BirthdayConfetti } from "@/components/BirthdayCelebration";
 
 // Route-level code splitting: every page loads on demand.
@@ -45,6 +45,23 @@ const SellerDashboard = lazy(() => import("./pages/SellerDashboard"));
 const Events = lazy(() => import("./pages/Events"));
 const EventDetail = lazy(() => import("./pages/EventDetail"));
 const DownloadPage = lazy(() => import("./pages/Download"));
+const AppSettings = lazy(() => import("./pages/app/AppSettings"));
+const AppMore = lazy(() => import("./pages/app/AppMore"));
+const AppNotifications = lazy(() => import("./pages/app/Notifications"));
+
+const CareerCoachChatbot = lazy(() => import("@/components/CareerCoachChatbot"));
+
+/** Defer the chatbot bundle until the browser is idle (mobile-light). */
+const DeferredChatbot = () => {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const ric = (window as any).requestIdleCallback as ((cb: () => void, o?: object) => number) | undefined;
+    if (ric) { const id = ric(() => setReady(true), { timeout: 4000 }); return () => (window as any).cancelIdleCallback?.(id); }
+    const t = window.setTimeout(() => setReady(true), 2500);
+    return () => window.clearTimeout(t);
+  }, []);
+  return ready ? <Suspense fallback={null}><CareerCoachChatbot /></Suspense> : null;
+};
 
 const queryClient = new QueryClient();
 
@@ -84,7 +101,7 @@ const AdultChrome = () => {
     <>
       <CookieConsent />
       {!isKids && <BackToTop />}
-      {!isKids && <CareerCoachChatbot />}
+      {!isKids && <DeferredChatbot />}
       {!isKids && !isAdmin && <PromoBanners />}
       {!isKids && !isAdmin && <AppDownloadBanner />}
     </>
@@ -145,6 +162,9 @@ const App = () => (
               </Route>
               <Route path="/download" element={<DownloadPage />} />
               <Route path="/app" element={<DownloadPage />} />
+              <Route path="/app/settings" element={<AppSettings />} />
+              <Route path="/app/more" element={<AppMore />} />
+              <Route path="/app/notifications" element={<AppNotifications />} />
               <Route path="/events" element={<Events />} />
               <Route path="/events/:slug" element={<EventDetail />} />
               <Route path="/shop" element={<Shop />} />
@@ -155,6 +175,7 @@ const App = () => (
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
+          <AppShell />
           <AdultChrome />
         </AuthProvider>
       </BrowserRouter>

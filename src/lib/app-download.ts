@@ -1,7 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 
-export const APP_VERSION = "1.0.0";
-export const APP_VERSION_CODE = 1;
+export const APP_VERSION = "1.1.0";
+export const APP_VERSION_CODE = 2;
 export const APP_PACKAGE_ID = "com.mploy.app";
 export const APP_MIN_ANDROID = "Android 7.0 (API 24) or newer";
 export const APK_DOWNLOAD_PATH = "/download/mploy.apk";
@@ -39,7 +39,7 @@ export const formatBytes = (bytes: number): string => {
 
 export const fetchAppReleaseMetadata = async (): Promise<AppReleaseMetadata | null> => {
   try {
-    const response = await fetch(APP_RELEASE_METADATA_URL, { cache: "no-cache" });
+    const response = await fetch(APP_RELEASE_METADATA_URL, { cache: "no-cache", signal: AbortSignal.timeout(5000) });
     if (!response.ok) return null;
     const data = (await response.json()) as Partial<AppReleaseMetadata>;
     if (typeof data.version !== "string" || typeof data.sha256 !== "string") return null;

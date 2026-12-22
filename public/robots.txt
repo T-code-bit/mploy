@@ -5,7 +5,8 @@
 User-agent: *
 Allow: /
 Disallow: /dashboard
-Disallow: /employer
+Disallow: /employer$
+Disallow: /employer/
 Disallow: /admin
 Disallow: /profile
 Disallow: /auth

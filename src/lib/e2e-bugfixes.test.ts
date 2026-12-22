@@ -103,6 +103,9 @@ describe("mpesa-callback forgery resistance", () => {
     expect(shared).toContain("export async function queryDarajaStkStatus");
     expect(shared).toContain("/mpesa/stkpushquery/v1/query");
     expect(shared).toContain("500.001.1001");
+    expect(shared).toContain("4999"); // still under processing, never terminal
+    expect(callback()).toContain("resultCode === 4999");
+    expect(read("supabase/functions/mpesa-stk-query/index.ts")).toContain("reconciled_via_stk_query");
   });
 
   it("deploy script keeps mpesa-callback at verify_jwt = false", () => {

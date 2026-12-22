@@ -48,13 +48,16 @@ serve(async (req) => {
 
     const { data: payment } = await supabase
       .from("mpesa_payments")
-      .select("status, merchant_request_id")
+      .select("status, result_code, merchant_request_id, mpesa_receipt, amount_kes, phone")
       .eq("checkout_request_id", checkoutRequestId)
       .maybeSingle();
     // Unknown checkout id (empty/forged probe): mutate nothing.
     if (!payment) return ack();
-    // Duplicate callback for a settled success: already applied.
-    if (payment.status === "success") return ack();
+    // Duplicate callback for a settled success with receipt: applied.
+    // Success without receipt (reconciled via STK query after a lost
+    // callback) falls through so this late callback backfills the code.
+    if (payment.status === "success" && payment.mpesa_receipt) return ack();
+    if (resultCode === 4999) return ack(); // still processing, not terminal
     // MerchantRequestID is never returned to the payer; a callback that
     // cannot present the one Safaricom issued for this row is forged.
     if (
@@ -64,7 +67,13 @@ serve(async (req) => {
       console.warn("mpesa-callback merchant id mismatch", checkoutRequestId);
       return ack();
     }
-    if (payment.status !== "pending") return ack();
+    if (payment.status === "failed" && Number(payment.result_code) === 4999) {
+      await supabase.from("mpesa_payments")
+        .update({ status: "pending", result_code: null, completed_at: null })
+        .eq("checkout_request_id", checkoutRequestId).eq("status", "failed");
+      payment.status = "pending";
+    }
+    if (payment.status !== "pending" && payment.status !== "success") return ack();
 
     // Verify with Safaricom before any mutation. Without Daraja
     // credentials we cannot verify, so fail closed and ask for a retry
@@ -104,6 +113,22 @@ serve(async (req) => {
       return ack();
     }
 
+    if (payment.status === "success") {
+      // Late genuine callback after query reconciliation: backfill receipt.
+      if (resultCode !== 0) return ack();
+      const items: Record<string, unknown> = {};
+      for (const item of callback.CallbackMetadata?.Item || []) {
+        if (item?.Name) items[String(item.Name)] = item.Value;
+      }
+      const receipt = String(items.MpesaReceiptNumber || "");
+      const phone = normalizeKenyanPhone(String(items.PhoneNumber || ""));
+      if (receipt && Number(items.Amount) === payment.amount_kes && phone === payment.phone) {
+        await supabase.from("mpesa_payments")
+          .update({ mpesa_receipt: receipt, raw_callback: payload })
+          .eq("checkout_request_id", checkoutRequestId).is("mpesa_receipt", null);
+      }
+      return ack();
+    }
     if (resultCode !== 0) {
       // 1032 = cancelled by user, 1037 = prompt timed out, others failed.
       const status = resultCode === 1032 ? "cancelled" : resultCode === 1037 ? "timeout" : "failed";

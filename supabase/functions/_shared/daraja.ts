@@ -171,7 +171,8 @@ export async function queryDarajaStkStatus(
   // has not yet entered their PIN ("The transaction is being processed").
   const processing =
     String(json.errorCode || "") === "500.001.1001" ||
-    /being processed/i.test(resultDesc);
+    Number(json.ResultCode) === 4999 ||
+    /being processed|still under processing/i.test(resultDesc);
   if (processing) return { resultCode: null, resultDesc, processing: true };
   const resultCode =
     json.ResultCode === undefined || json.ResultCode === null || json.ResultCode === ""

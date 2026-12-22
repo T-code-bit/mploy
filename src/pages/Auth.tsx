@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { motion } from "framer-motion";
 import mployLogo from "@/assets/mploy-logo.png";
 import usePageTitle from "@/hooks/usePageTitle";
+import { friendlyAuthError, isReservedEmail, RESERVED_EMAIL_MESSAGE } from "@/lib/auth-errors";
 
 const RETURN_TO_KEY = "mploy-auth-return-to";
 
@@ -67,17 +68,6 @@ const Auth = () => {
     fallback ||
     authUser?.email?.split("@")[0] ||
     "there";
-
-  const friendlyAuthError = (message?: string) => {
-    const msg = message || "Authentication failed";
-    const lower = msg.toLowerCase();
-    if (lower.includes("invalid login credentials")) return "Invalid email or password. Please check your details and try again.";
-    if (lower.includes("email not confirmed")) return "Please confirm your email first, then sign in.";
-    if (lower.includes("user already registered") || lower.includes("already registered")) return "This email already has an account. Please sign in instead.";
-    if (lower.includes("password")) return msg;
-    if (lower.includes("failed to fetch") || lower.includes("network")) return "Could not reach the login server. Check your internet connection and try again.";
-    return msg;
-  };
 
   const clearLocalSupabaseSession = () => {
     try {
@@ -191,6 +181,10 @@ const Auth = () => {
     e.preventDefault();
     if (!acceptedTerms) {
       toast.error("Please accept the Terms and Privacy Policy to create an account.");
+      return;
+    }
+    if (isReservedEmail(signupEmail)) {
+      toast.error(RESERVED_EMAIL_MESSAGE);
       return;
     }
     if (signupPassword.length < 8) {

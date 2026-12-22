@@ -1,10 +1,10 @@
 // Shared security helpers for Edge Functions.
 //
-// NOTE on throttling: AttemptLimiter is in-memory and therefore per-isolate.
-// Supabase may run several isolates, so it slows credential guessing but is
-// not a hard distributed limit. It is defence-in-depth on top of long,
-// randomly generated access codes (see SECURITY.md rotation steps); a
-// database-backed limiter can replace it without changing call sites.
+// NOTE on throttling: DbAttemptLimiter (access_code_attempts table + RPCs,
+// migration 20261222180000) is the authoritative distributed lockout for
+// access codes and password login. AttemptLimiter is in-memory/per-isolate
+// and is kept only as a fallback if the DB call fails, plus for low-risk
+// throttles (newsletter unsubscribe).
 
 const encoder = new TextEncoder();
 
@@ -68,6 +68,89 @@ export class AttemptLimiter {
 
   recordSuccess(key: string): void {
     this.records.delete(key);
+  }
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(value));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Database-backed attempt limiter. Keys are hashed before storage so no raw
+ * IP/email lands in access_code_attempts. Falls back to the per-isolate
+ * limiter if the RPC errors, so a DB hiccup never disables throttling.
+ */
+export class DbAttemptLimiter {
+  // Shared per-isolate fallback per scope, so constructing a limiter per
+  // request does not reset in-memory state when the DB is unreachable.
+  private static fallbacks = new Map<string, AttemptLimiter>();
+  private fallback: AttemptLimiter;
+
+  constructor(
+    private admin: any,
+    private scope: string,
+    private maxFailures = 5,
+    private lockoutSeconds = 15 * 60,
+    private windowSeconds = 15 * 60,
+  ) {
+    let existing = DbAttemptLimiter.fallbacks.get(scope);
+    if (!existing) {
+      existing = new AttemptLimiter(maxFailures, lockoutSeconds * 1000, windowSeconds * 1000);
+      DbAttemptLimiter.fallbacks.set(scope, existing);
+    }
+    this.fallback = existing;
+  }
+
+  private keyHash(key: string): Promise<string> {
+    return sha256Hex(`${this.scope}:${key}`);
+  }
+
+  /** Seconds until the key may retry, or 0 when not locked out. */
+  async retryAfterSeconds(key: string): Promise<number> {
+    try {
+      const { data, error } = await this.admin.rpc("access_lockout_retry_seconds", {
+        p_scope: this.scope,
+        p_key_hash: await this.keyHash(key),
+      });
+      if (error) throw error;
+      return Math.max(0, Number(data) || 0, Math.ceil(this.fallback.retryAfterMs(key) / 1000));
+    } catch (err) {
+      console.error(`lockout check failed (${this.scope}):`, err instanceof Error ? err.message : err);
+      return Math.ceil(this.fallback.retryAfterMs(key) / 1000);
+    }
+  }
+
+  /** Records a failure; returns lockout seconds remaining (0 if not locked). */
+  async recordFailure(key: string): Promise<number> {
+    this.fallback.recordFailure(key);
+    try {
+      const { data, error } = await this.admin.rpc("record_access_failure", {
+        p_scope: this.scope,
+        p_key_hash: await this.keyHash(key),
+        p_max_failures: this.maxFailures,
+        p_window_seconds: this.windowSeconds,
+        p_lockout_seconds: this.lockoutSeconds,
+      });
+      if (error) throw error;
+      return Math.max(0, Number(data) || 0);
+    } catch (err) {
+      console.error(`lockout record failed (${this.scope}):`, err instanceof Error ? err.message : err);
+      return Math.ceil(this.fallback.retryAfterMs(key) / 1000);
+    }
+  }
+
+  async recordSuccess(key: string): Promise<void> {
+    this.fallback.recordSuccess(key);
+    try {
+      const { error } = await this.admin.rpc("record_access_success", {
+        p_scope: this.scope,
+        p_key_hash: await this.keyHash(key),
+      });
+      if (error) throw error;
+    } catch (err) {
+      console.error(`lockout clear failed (${this.scope}):`, err instanceof Error ? err.message : err);
+    }
   }
 }
 

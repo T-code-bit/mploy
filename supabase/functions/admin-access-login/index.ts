@@ -1,10 +1,9 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
-import { AttemptLimiter, clientIp, constantTimeEqual } from "../_shared/security.ts";
+import { clientIp, constantTimeEqual, DbAttemptLimiter } from "../_shared/security.ts";
 
-// Per-isolate lockout (defence-in-depth; see _shared/security.ts). The code
-// itself must be long/random and rotated -- see SECURITY.md.
-const limiter = new AttemptLimiter(5, 15 * 60 * 1000);
+// DB-backed lockout (see _shared/security.ts), constructed per request with
+// the service-role client. The code itself must be rotated -- see SECURITY.md.
 
 const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -93,16 +92,17 @@ serve(async (req) => {
 
     if (req.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
     const ip = clientIp(req);
-    if (limiter.retryAfterMs(ip) > 0) {
-      return json({ error: "Too many attempts. Try again later." }, 429, origin);
+    const limiter = new DbAttemptLimiter(createAdminClient(), "admin-code", 5);
+    if ((await limiter.retryAfterSeconds(ip)) > 0) {
+      return json({ error: "Too many attempts. Try again in 15 minutes." }, 429, origin);
     }
     const { code } = await req.json().catch(() => ({}));
     const trimmedCode = String(code || "").trim();
     if (!(await constantTimeEqual(trimmedCode, ADMIN_ACCESS_CODE))) {
-      limiter.recordFailure(ip);
+      await limiter.recordFailure(ip);
       return json({ error: "Invalid access code" }, 401, origin);
     }
-    limiter.recordSuccess(ip);
+    await limiter.recordSuccess(ip);
 
     const anon = createAnonClient();
 

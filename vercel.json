@@ -97,7 +97,7 @@
       "destination": "https://nlfokrpapmzgazcwfgcp.supabase.co/storage/v1/object/public/app-downloads/mploy-1.4.4.apk"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!assets/|icons/|download/)(?![^?]*\\.[a-zA-Z0-9]+$).*)",
       "destination": "/index.html"
     }
   ]

@@ -1,11 +1,10 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
-import { AttemptLimiter, clientIp, constantTimeEqual } from "../_shared/security.ts";
+import { clientIp, constantTimeEqual, DbAttemptLimiter } from "../_shared/security.ts";
 
-// Per-isolate lockouts (defence-in-depth; see _shared/security.ts): one for
-// employer-code guessing, one for password guessing per email+IP.
-const codeLimiter = new AttemptLimiter(5, 15 * 60 * 1000);
-const loginLimiter = new AttemptLimiter(10, 15 * 60 * 1000);
+// DB-backed lockouts (see _shared/security.ts): employer-code guessing per
+// IP, password guessing per email+IP. Constructed per request with the
+// service-role client; state lives in access_code_attempts.
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -24,15 +23,24 @@ const json = (body: unknown, status = 200) =>
 
 const cleanEmail = (value: unknown) => String(value || "").trim().toLowerCase();
 const cleanText = (value: unknown) => String(value || "").trim();
+const RESERVED_EMAIL_DOMAINS = new Set(["example.com", "example.org", "example.net", "example.edu"]);
+const isReservedEmail = (email: string) => {
+  const domain = email.split("@")[1] ?? "";
+  return RESERVED_EMAIL_DOMAINS.has(domain) || domain.endsWith(".example") ||
+    domain.endsWith(".test") || domain.endsWith(".invalid") || domain === "localhost";
+};
 const safeRole = (value: unknown): AppRole => (value === "employer" ? "employer" : "job_seeker");
 
-const employerCodeOk = async (req: Request, supplied: unknown): Promise<boolean> => {
+type CodeCheck = "ok" | "invalid" | "locked";
+const employerCodeCheck = async (admin: any, req: Request, supplied: unknown): Promise<CodeCheck> => {
+  if (!EMPLOYER_ACCESS_CODE) return "invalid";
   const ip = clientIp(req);
-  if (!EMPLOYER_ACCESS_CODE || codeLimiter.retryAfterMs(ip) > 0) return false;
+  const limiter = new DbAttemptLimiter(admin, "employer-code", 5);
+  if ((await limiter.retryAfterSeconds(ip)) > 0) return "locked";
   const ok = await constantTimeEqual(cleanText(supplied), EMPLOYER_ACCESS_CODE);
-  if (ok) codeLimiter.recordSuccess(ip);
-  else codeLimiter.recordFailure(ip);
-  return ok;
+  if (ok) await limiter.recordSuccess(ip);
+  else await limiter.recordFailure(ip);
+  return ok ? "ok" : "invalid";
 };
 
 serve(async (req) => {
@@ -48,6 +56,9 @@ serve(async (req) => {
     const role = safeRole(body.role);
 
     if (!email || !password) return json({ error: "Email and password are required" }, 400);
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || isReservedEmail(email)) {
+      return json({ error: "Please use a real email address you can access — example/test addresses cannot receive confirmation mail." }, 400);
+    }
     if (password.length < 6) return json({ error: "Password must be at least 6 characters" }, 400);
 
     const url = Deno.env.get("SUPABASE_URL") ?? "";
@@ -93,8 +104,10 @@ serve(async (req) => {
       if (role !== "employer") {
         return json({ error: "Job seeker sign-up must use Supabase Auth directly" }, 400);
       }
-      if (role === "employer" && !(await employerCodeOk(req, body.employerCode))) {
-        return json({ error: "Invalid employer access code" }, 403);
+      if (role === "employer") {
+        const check = await employerCodeCheck(admin, req, body.employerCode);
+        if (check === "locked") return json({ error: "Too many attempts. Try again in 15 minutes." }, 429);
+        if (check !== "ok") return json({ error: "Invalid employer access code" }, 403);
       }
 
       const { data: created, error: createError } = await admin.auth.admin.createUser({
@@ -124,17 +137,20 @@ serve(async (req) => {
     }
 
     if (action === "login") {
-      if (role === "employer" && !(await employerCodeOk(req, body.employerCode))) {
-        return json({ error: "Invalid employer access code" }, 403);
+      if (role === "employer") {
+        const check = await employerCodeCheck(admin, req, body.employerCode);
+        if (check === "locked") return json({ error: "Too many attempts. Try again in 15 minutes." }, 429);
+        if (check !== "ok") return json({ error: "Invalid employer access code" }, 403);
       }
       const loginKey = `${clientIp(req)}:${email}`;
-      if (loginLimiter.retryAfterMs(loginKey) > 0) {
-        return json({ error: "Too many attempts. Try again later." }, 429);
+      const loginLimiter = new DbAttemptLimiter(admin, "password-login", 10);
+      if ((await loginLimiter.retryAfterSeconds(loginKey)) > 0) {
+        return json({ error: "Too many attempts. Try again in 15 minutes." }, 429);
       }
 
       const signedIn = await signIn();
-      if (signedIn.error) loginLimiter.recordFailure(loginKey);
-      else loginLimiter.recordSuccess(loginKey);
+      if (signedIn.error) await loginLimiter.recordFailure(loginKey);
+      else await loginLimiter.recordSuccess(loginKey);
       if (signedIn.error) return json({ error: signedIn.error }, signedIn.status);
       if (!signedIn.data) return json({ error: "Unable to sign in" }, 401);
       const sessionData = signedIn.data;

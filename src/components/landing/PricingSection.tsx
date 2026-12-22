@@ -72,15 +72,15 @@ const PricingSection = () => {
           <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-foreground mb-5 tracking-tight">
             Plans That Fit <span className="text-gradient-accent">Your Journey</span>
           </h2>
-          <p className="text-muted-foreground text-lg">Secure billing in KES via Paystack (auto-recurring) or M-Pesa STK Push (one month at a time) — cancel anytime.</p>
+          <p className="text-muted-foreground text-lg">Pay with M-Pesa STK Push — one month at a time, no auto-renewal. Outside Kenya or prefer a card? Paystack card / international checkout is available too.</p>
           <p className="mt-2 text-sm text-muted-foreground">CV Builder is <strong className="text-foreground">one-time KES 10 for up to 10 CV builds</strong> on every plan, including Premium. Upload an existing CV for a free AI revamp preview — KES 5 only to download the revamped CV.</p>
           <p className="mt-1 text-xs text-muted-foreground">Features marked &ldquo;coming soon&rdquo; are not included in today&apos;s price.</p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
             <span className="font-semibold">We accept:</span>
             {[
+              "M-Pesa Till", "M-Pesa STK Push",
               "Visa", "Mastercard", "Amex", "Verve",
-              "M-Pesa", "Airtel Money", "Paybill", "Till",
-              "Bank Transfer", "USSD", "Apple Pay", "QR",
+              "Airtel Money", "Bank Transfer", "Apple Pay",
             ].map((m) => (
               <span key={m} className="px-2.5 py-1 rounded-full bg-muted border border-border font-medium">
                 {m}
@@ -144,7 +144,7 @@ const PricingSection = () => {
                 </ul>
                 <Button
                   disabled={isCurrent || loadingTier === tierKey}
-                  onClick={() => handleSubscribe(tierKey)}
+                  onClick={() => tierKey === "free" ? undefined : openMpesa(tierKey)}
                   className={`w-full rounded-xl h-11 font-semibold ${
                     isCurrent
                       ? "bg-muted text-muted-foreground cursor-default"
@@ -156,21 +156,20 @@ const PricingSection = () => {
                   {loadingTier === tierKey ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
-                    getButtonLabel(tierKey)
+                    tierKey === "free" || isCurrent ? getButtonLabel(tierKey) : `Pay with M-Pesa — ${getButtonLabel(tierKey)}`
                   )}
                 </Button>
                 {tierKey !== "free" && !isCurrent && (
-                  <Button
-                    variant="outline"
-                    onClick={() => openMpesa(tierKey)}
-                    className={`w-full rounded-xl h-11 font-semibold mt-2 ${
-                      isHighlighted
-                        ? "bg-transparent border-primary-foreground/40 text-primary-foreground hover:bg-primary-foreground/10"
-                        : "border-green-600/50 text-green-700 hover:bg-green-50"
+                  <button
+                    type="button"
+                    onClick={() => handleSubscribe(tierKey)}
+                    disabled={loadingTier === tierKey}
+                    className={`mt-3 w-full text-center text-xs font-medium underline-offset-4 hover:underline ${
+                      isHighlighted ? "text-primary-foreground/70" : "text-muted-foreground"
                     }`}
                   >
-                    Pay with M-Pesa
-                  </Button>
+                    Outside Kenya / card? Pay with Paystack (auto-recurring)
+                  </button>
                 )}
               </motion.div>
             );

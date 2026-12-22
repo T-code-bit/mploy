@@ -51,7 +51,7 @@ const SectionHead = ({ title, href, sub }: { title: string; href?: string; sub?:
 );
 
 const FAQS = [
-  { q: "How do I pay for Basic or Premium?", a: "Choose a plan, then pay securely with Paystack using M-Pesa (STK prompt on your phone) or card. Never enter your M-Pesa PIN anywhere except the prompt on your own phone." },
+  { q: "How do I pay for Basic or Premium?", a: "Choose a plan, then pay with M-Pesa — an STK prompt pops up on your phone (Till 6466361, registered name Brian Olela). Outside Kenya or prefer a card? Paystack card / international is available at checkout. Never enter your M-Pesa PIN anywhere except the prompt on your own phone." },
   { q: "How do I earn the Academy certificate?", a: "Be on Premium and complete all 36 Academy lessons across 8 courses. You then claim a downloadable certificate with a unique number employers can verify at go-mploy.com/verify." },
   { q: "Is the Kids Learning Center safe?", a: "Yes — it is a walled garden for ages 4–18. A parent PIN (set by you, no master code) gates learner switching, the Parent Hub and exiting." },
   { q: "How does the Marketplace work?", a: "Browse books and learning materials from Kenyan sellers and send an enquiry in the app. Seller phone numbers are never shown publicly. Selling is free at launch; a future $1 USD/month seller fee is disclosed before any charge." },
@@ -293,7 +293,7 @@ const AppHome = () => {
         </section>
 
         <section className="space-y-3.5" aria-label="Pricing">
-          <SectionHead title="Plans that grow with you" sub="Pay securely with Paystack — M-Pesa or card. Cancel anytime." />
+          <SectionHead title="Plans that grow with you" sub="Pay with M-Pesa STK Push — one month at a time. Card / international available too." />
           <div className="space-y-2.5">
             {Object.values(SUBSCRIPTION_TIERS).map((t) => (
               <div key={t.name} className={`rounded-3xl border p-5 shadow-sm ${t.name === "Premium" ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border"}`}>

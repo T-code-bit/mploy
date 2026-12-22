@@ -170,7 +170,7 @@ const MpesaPaymentDialog = ({
         setState("pending_setup");
         setMessage(
           data?.message ||
-            "M-Pesa STK Push is being set up. Please use Paystack checkout for now — M-Pesa is available there too.",
+            "M-Pesa STK Push is unavailable right now. Please try again in a few minutes, or use the card / international option on this page.",
         );
         return;
       }

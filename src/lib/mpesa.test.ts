@@ -142,3 +142,22 @@ describe("M-Pesa CV export KES 10", () => {
     expect(push).toContain("MPESA_PROMPT_LABELS[tier].transactionDesc");
   });
 });
+
+describe("M-Pesa is the default payment method everywhere", () => {
+  it("pricing primary button goes to M-Pesa checkout; Paystack is small secondary", () => {
+    const pricing = read("src/components/landing/PricingSection.tsx");
+    expect(pricing).toContain("Pay with M-Pesa —");
+    expect(pricing).toContain("Outside Kenya / card? Pay with Paystack");
+    expect(pricing.indexOf("Pay with M-Pesa —")).toBeLessThan(pricing.indexOf("Outside Kenya / card?"));
+  });
+  it("CV download fallback defaults to M-Pesa checkout, not Paystack", () => {
+    const cv = read("src/pages/CVBuilder.tsx");
+    expect(cv).toContain('"/checkout?product=cv_export&return=/cv-builder"');
+    expect(cv).not.toContain("Opening secure KES 10 Paystack checkout");
+  });
+  it("checkout labels M-Pesa Recommended and Paystack card/international", () => {
+    const checkout = read("src/pages/Checkout.tsx");
+    expect(checkout).toContain("Recommended");
+    expect(checkout).toContain("Card / international (Paystack)");
+  });
+});

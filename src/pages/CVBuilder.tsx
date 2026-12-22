@@ -554,22 +554,10 @@ const CVBuilder = () => {
       await verifyPurchase(pendingPurchaseReference);
       return;
     }
-    setDownloading(true);
-    setPaymentStatus("Opening secure KES 10 Paystack checkout…");
-    try {
-      const { data, error } = await supabase.functions.invoke("paystack-create-cv-payment");
-      if (error) throw error;
-      if (!data?.url || !data?.reference) throw new Error("Checkout could not be started");
-      sessionStorage.setItem(`mploy-cv-draft-${data.reference}`, JSON.stringify(saveDraft()));
-      setPendingPurchaseReference(data.reference);
-      setPendingCheckoutUrl(data.url);
-      setPaymentStatus("Redirecting to Paystack to complete payment…");
-      window.location.assign(data.url);
-    } catch (err: any) {
-      setPaymentStatus("");
-      toast.error(err.message || "Failed to start secure checkout");
-      setDownloading(false);
-    }
+    // M-Pesa is the default for every payment; Paystack is the small
+    // card / international option on the checkout page.
+    sessionStorage.setItem("mploy-cv-draft-checkout", JSON.stringify(saveDraft()));
+    window.location.href = "/checkout?product=cv_export&return=/cv-builder";
   };
 
   const verifyPurchase = async (reference: string) => {
@@ -713,14 +701,16 @@ const CVBuilder = () => {
                   </div>
                   <h2 className="font-display text-xl font-semibold text-foreground">Build up to 10 CVs for KES 10</h2>
                   <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                    One-time KES 10 per account — M-Pesa or Paystack — unlocks up to 10 CV builds. Already paid before? Your 10 builds are already active. Or use the Revamp tab to upload an existing CV for a free AI preview (KES 5 only when you download it).
+                    One-time KES 10 per account, paid with M-Pesa — unlocks up to 10 CV builds. Already paid before? Your 10 builds are already active. Or use the Revamp tab to upload an existing CV for a free AI preview (KES 5 only when you download it).
                   </p>
-                  <p className="mt-3 text-xs text-muted-foreground">{paymentStatus || "Start secure checkout to build your CV."}</p>
-                  <Button onClick={startPaidExport} disabled={downloading} className="mt-6 gap-2 rounded-xl bg-gradient-primary text-primary-foreground">
-                    {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : pendingPurchaseReference ? <CheckCircle2 className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-                    {pendingPurchaseReference ? "Verify KES 10 payment" : "Pay KES 10 to start building"}
-                  </Button>
-                  <div className="mx-auto mt-6 max-w-sm border-t border-border pt-6">
+                  <p className="mt-3 text-xs text-muted-foreground">{paymentStatus || "Pay with M-Pesa to build your CV. Card / international available at checkout."}</p>
+                  {pendingPurchaseReference && (
+                    <Button onClick={startPaidExport} disabled={downloading} variant="outline" className="mt-6 gap-2 rounded-xl">
+                      {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                      Verify KES 10 payment
+                    </Button>
+                  )}
+                  <div className="mx-auto mt-6 max-w-sm">
                     <Button
                       onClick={() => {
                         if (!user) { toast.error("Please sign in to pay for and export your CV"); return; }
@@ -731,7 +721,7 @@ const CVBuilder = () => {
                     >
                       Pay with M-Pesa — KES 10
                     </Button>
-                    <p className="mt-2 text-xs text-muted-foreground">STK prompt to your phone · enter PIN · downloadable receipt included.</p>
+                    <p className="mt-2 text-xs text-muted-foreground">STK prompt to your phone · enter PIN · downloadable receipt included. Outside Kenya / card? Choose Paystack on the checkout page.</p>
                   </div>
                   <MpesaPaymentDialog
                     open={mpesaOpen}
@@ -747,7 +737,7 @@ const CVBuilder = () => {
                   <Button variant="outline" onClick={() => setActiveTab("revamp")} className="mt-6 rounded-xl gap-2"><Wand2 className="h-4 w-4" /> Already have a CV? Revamp it free</Button>
                   {pendingPurchaseReference && pendingCheckoutUrl && (
                     <Button variant="outline" onClick={() => window.location.assign(pendingCheckoutUrl)} disabled={downloading} className="ml-3 mt-6 rounded-xl">
-                      Return to Paystack checkout
+                      Return to card checkout
                     </Button>
                   )}
                 </div>

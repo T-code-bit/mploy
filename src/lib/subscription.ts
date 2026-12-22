@@ -1,4 +1,4 @@
-// Paystack-backed subscription tiers (KES, monthly recurring).
+// Subscription tiers (KES). M-Pesa Daraja is the default (one month, no auto-renew); Paystack is card/international + auto-recurring.
 // Feature lists describe only what the platform actually provides today.
 // Anything not yet built is explicitly marked "(coming soon)" and is not
 // part of what the price buys. CV export is charged separately at KES 10

@@ -54,10 +54,10 @@ const Checkout = () => {
           <section>
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Secure checkout</p>
             <h1 className="font-display mt-2 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">{info.title}</h1>
-            <p className="mt-2 text-muted-foreground">{info.note}. Pay with M-Pesa STK Push or Paystack (card / international).</p>
+            <p className="mt-2 text-muted-foreground">{info.note}. M-Pesa STK Push is the default — card / international via Paystack is below if you need it.</p>
 
             <div className="mt-8 rounded-3xl border border-border bg-card p-6 shadow-card">
-              <h2 className="flex items-center gap-2 font-display text-lg font-bold text-foreground"><Smartphone className="h-5 w-5 text-green-600" /> How M-Pesa payment works</h2>
+              <h2 className="flex items-center gap-2 font-display text-lg font-bold text-foreground"><Smartphone className="h-5 w-5 text-green-600" /> How M-Pesa payment works <span className="rounded-full bg-green-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Recommended</span></h2>
               <ol className="mt-4 space-y-3 text-sm text-muted-foreground">
                 <li><strong className="text-foreground">1.</strong> Enter your Safaricom number and tap <strong className="text-foreground">Send STK Push</strong>.</li>
                 <li><strong className="text-foreground">2.</strong> A prompt pops up on your phone: <span className="rounded-lg bg-green-500/10 px-2 py-1 font-semibold text-green-800 ring-1 ring-green-500/30">Pay KES {info.amount.toLocaleString()} to BRIAN OLELA</span></li>
@@ -71,12 +71,12 @@ const Checkout = () => {
               </div>
             </div>
 
-            <div className="mt-6 rounded-3xl border border-border bg-card p-6 shadow-card">
-              <h2 className="flex items-center gap-2 font-display text-lg font-bold text-foreground"><CreditCard className="h-5 w-5 text-primary" /> Card / international</h2>
+            <div className="mt-6 rounded-2xl border border-dashed border-border bg-card/60 p-5">
+              <h2 className="flex items-center gap-2 font-display text-sm font-bold text-muted-foreground"><CreditCard className="h-4 w-4" /> Card / international (Paystack)</h2>
               <p className="mt-2 text-sm text-muted-foreground">Outside Kenya or prefer a card? Pay securely with Paystack{product === "basic" || product === "premium" ? " (auto-recurring, cancel anytime)" : ""}.</p>
-              <Button onClick={paystack} disabled={paystackBusy} variant="outline" className="mt-4 h-12 w-full rounded-xl font-bold sm:w-auto sm:px-8">
+              <Button onClick={paystack} disabled={paystackBusy} variant="outline" className="mt-3 h-10 w-full rounded-xl text-sm font-semibold sm:w-auto sm:px-6">
                 {paystackBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Lock className="mr-2 h-4 w-4" />}
-                Pay KES {info.amount.toLocaleString()} with Paystack
+                Pay KES {info.amount.toLocaleString()} by card / international
               </Button>
             </div>
           </section>

@@ -56,7 +56,7 @@ serve(async (req) => {
     const role = safeRole(body.role);
 
     if (action !== "activate_employer" && (!email || !password)) return json({ error: "Email and password are required" }, 400);
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || isReservedEmail(email)) {
+    if (action !== "activate_employer" && (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || isReservedEmail(email))) {
       return json({ error: "Please use a real email address you can access — example/test addresses cannot receive confirmation mail." }, 400);
     }
     if (action !== "activate_employer" && password.length < 6) return json({ error: "Password must be at least 6 characters" }, 400);

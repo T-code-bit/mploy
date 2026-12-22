@@ -13,7 +13,7 @@
         },
         {
           "key": "Cache-Control",
-          "value": "public, max-age=3600"
+          "value": "no-cache, must-revalidate"
         }
       ]
     },
@@ -94,7 +94,7 @@
   "rewrites": [
     {
       "source": "/download/mploy.apk",
-      "destination": "https://nlfokrpapmzgazcwfgcp.supabase.co/storage/v1/object/public/app-downloads/mploy-1.4.2.apk"
+      "destination": "https://nlfokrpapmzgazcwfgcp.supabase.co/storage/v1/object/public/app-downloads/mploy-1.4.3.apk"
     },
     {
       "source": "/(.*)",

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FileCheck, Download, Sparkles, AlertTriangle, CheckCircle2, Layout, Plus, Trash2, Loader2, Lock, Brain, BarChart3, Globe, Award, Languages, BookOpen, Link2, Upload, FolderOpen, Wand2, ReceiptText } from "lucide-react";
+import { FileCheck, Download, Eye, Maximize2, X, Sparkles, AlertTriangle, CheckCircle2, Plus, Trash2, Loader2, Lock, Brain, BarChart3, Globe, Award, Languages, BookOpen, Link2, Upload, FolderOpen, Wand2, ReceiptText } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import jsPDF from "jspdf";
@@ -18,6 +18,9 @@ import { supabase } from "@/integrations/supabase/client";
 import MpesaPaymentDialog from "@/components/payment/MpesaPaymentDialog";
 import { MPESA_CV_EXPORT_AMOUNT_KES, MPESA_CV_REVAMP_AMOUNT_KES, CV_BUILD_LIMIT } from "@/lib/mpesa";
 import { extractCvText, isSupportedCvFile } from "@/lib/cv-upload";
+import RevampRolePicker from "@/components/cv/RevampRolePicker";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { GENERAL_ROLE } from "@/lib/cv-roles";
 
 interface Experience {
   id: string;
@@ -51,12 +54,12 @@ interface LanguageEntry {
 }
 
 const templates = [
-  { id: 1, name: "Graduate Classic", industry: "General", ats: 98, tier: "free" as const },
-  { id: 2, name: "Tech Professional", industry: "IT / Engineering", ats: 96, tier: "basic" as const },
-  { id: 3, name: "Creative Modern", industry: "Design / Marketing", ats: 92, tier: "basic" as const },
-  { id: 4, name: "Corporate Elite", industry: "Finance / Legal", ats: 97, tier: "basic" as const },
-  { id: 5, name: "Executive Premium", industry: "Leadership / C-Suite", ats: 99, tier: "premium" as const },
-  { id: 6, name: "Academic Scholar", industry: "Education / Research", ats: 95, tier: "premium" as const },
+  { id: 1, name: "Graduate Classic", industry: "General", ats: 98, tier: "free" as const, accent: "#0f766e", bestFor: "First jobs, graduates & internships — clean and safe for every ATS." },
+  { id: 2, name: "Tech Professional", industry: "IT / Engineering", ats: 96, tier: "basic" as const, accent: "#2563eb", bestFor: "Engineers, developers & IT roles — skills and projects up front." },
+  { id: 3, name: "Creative Modern", industry: "Design / Marketing", ats: 92, tier: "basic" as const, accent: "#db2777", bestFor: "Design, marketing & media — personality without breaking ATS parsing." },
+  { id: 4, name: "Corporate Elite", industry: "Finance / Legal", ats: 97, tier: "basic" as const, accent: "#1e3a5f", bestFor: "Finance, legal, banking & admin — formal, precise, boardroom-ready." },
+  { id: 5, name: "Executive Premium", industry: "Leadership / C-Suite", ats: 99, tier: "premium" as const, accent: "#b45309", bestFor: "Managers & executives — leadership impact and results first." },
+  { id: 6, name: "Academic Scholar", industry: "Education / Research", ats: 95, tier: "premium" as const, accent: "#6d28d9", bestFor: "Teachers, lecturers & researchers — education and publications shine." },
 ];
 
 const INDUSTRY_KEYWORDS: Record<string, string[]> = {
@@ -105,6 +108,9 @@ const CVBuilder = () => {
   const [revampPreview, setRevampPreview] = useState(() => { try { return localStorage.getItem("mploy-revamp-preview") === "1"; } catch { return false; } });
   const [revampBusy, setRevampBusy] = useState(false);
   const [atsTips, setAtsTips] = useState<string[]>([]);
+  const [revampRole, setRevampRole] = useState<string>(() => { try { return localStorage.getItem("mploy-revamp-role") || GENERAL_ROLE; } catch { return GENERAL_ROLE; } });
+  const [revampAdvert, setRevampAdvert] = useState("");
+  const [revampReport, setRevampReport] = useState<{ role: string; matchSummary: string; removedIrrelevant: string[]; keywordsAdded: string[]; gaps: string[] } | null>(null);
 
   const refreshEntitlement = useCallback(async () => {
     if (!user) return null;
@@ -124,7 +130,9 @@ const CVBuilder = () => {
     setPaymentStatus("Reading your CV and revamping it with AI — preview is free…");
     try {
       const text = await extractCvText(file);
-      const { data, error } = await supabase.functions.invoke("cv-revamp", { body: { text } });
+      const { data, error } = await supabase.functions.invoke("cv-revamp", {
+        body: { text, targetRole: revampRole, jobAdvert: revampAdvert.trim() || undefined },
+      });
       if (error || !data?.revamped) throw new Error(data?.error || "AI revamp failed — try again");
       const r = data.revamped;
       if (r.fullName) setFullName(r.fullName);
@@ -138,15 +146,24 @@ const CVBuilder = () => {
       if (r.educations?.length) setEducations(r.educations.map((e: any, i: number) => ({ id: String(i + 1), gpa: "", ...e })));
       if (r.skills?.length) setSkills(r.skills);
       setAtsTips(r.atsTips || []);
+      setRevampReport({
+        role: data.targetRole || revampRole,
+        matchSummary: r.matchSummary || "",
+        removedIrrelevant: r.removedIrrelevant || [],
+        keywordsAdded: r.keywordsAdded || [],
+        gaps: r.gaps || [],
+      });
+      try { localStorage.setItem("mploy-revamp-role", revampRole); } catch { /* ignore */ }
       setRevampPreview(true); try { localStorage.setItem("mploy-revamp-preview", "1"); } catch { /* ignore */ }
       setPaymentStatus("Free preview ready — review your revamped CV. Pay KES 5 only when you download it.");
-      toast.success("Revamped CV preview ready (free)");
+      toast.success(`Revamped for ${data.targetRole || revampRole} — preview ready (free)`);
     } catch (err: any) {
       setPaymentStatus("");
       toast.error(err.message || "Could not revamp that CV");
     } finally { setRevampBusy(false); }
   };
   const [selectedTemplate, setSelectedTemplate] = useState(1);
+  const [enlargeTemplate, setEnlargeTemplate] = useState<typeof templates[0] | null>(null);
   const [aiSuggestions, setAiSuggestions] = useState<string>("");
   const [aiError, setAiError] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
@@ -670,28 +687,43 @@ const CVBuilder = () => {
   return (
     <div className="min-h-screen bg-background bg-mesh">
       <Navbar />
-      <div className="pt-8 pb-16">
+      <div className="pt-5 pb-24 lg:pb-14">
         <div className="container mx-auto px-4">
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-10">
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-6">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/8 mb-4">
               <FileCheck className="h-3.5 w-3.5 text-primary" />
               <span className="text-xs font-semibold text-primary uppercase tracking-wider">ATS Optimized</span>
             </div>
             <h1 className="font-display text-3xl sm:text-4xl font-bold text-foreground tracking-tight mb-2">ATS Architect</h1>
-            <p className="text-muted-foreground text-lg">Build a new CV, revamp an existing one, get an AI review, and manage your CVs — all in one place.</p>
+            <p className="text-base font-medium text-foreground/75 sm:text-lg">Build a new CV, revamp an existing one, get an AI review, and manage your CVs — all in one place.</p>
           </motion.div>
 
           {subscriptionTier === "free" && (
             <UpgradeBanner requiredTier="basic" feature="All CV templates and unlimited downloads" />
           )}
 
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-8" ref={tabsRef}>
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6" ref={tabsRef}>
             <TabsList className="grid w-full grid-cols-2 gap-1 rounded-2xl bg-muted/60 p-1.5 h-auto sm:grid-cols-4">
               <TabsTrigger value="builder" className="rounded-xl py-2.5 font-semibold data-[state=active]:shadow-sm"><FileCheck className="h-4 w-4 mr-1.5" /> Build</TabsTrigger>
               <TabsTrigger value="revamp" className="rounded-xl py-2.5 font-semibold data-[state=active]:shadow-sm"><Wand2 className="h-4 w-4 mr-1.5" /> Revamp</TabsTrigger>
               <TabsTrigger value="score" className="rounded-xl py-2.5 font-semibold data-[state=active]:shadow-sm"><Brain className="h-4 w-4 mr-1.5" /> AI Review</TabsTrigger>
               <TabsTrigger value="mycvs" className="rounded-xl py-2.5 font-semibold data-[state=active]:shadow-sm"><FolderOpen className="h-4 w-4 mr-1.5" /> My CVs</TabsTrigger>
             </TabsList>
+
+            {activeTab === "builder" && canBuild && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-border bg-card px-4 py-3 shadow-card" aria-live="polite">
+                <span className="flex items-center gap-2 text-sm font-bold text-foreground">
+                  <BarChart3 className="h-4 w-4 text-primary" /> Live ATS score
+                  <span className={`font-display text-xl ${totalScore >= 70 ? "text-success" : totalScore >= 40 ? "text-warning" : "text-destructive"}`}>{totalScore}%</span>
+                </span>
+                <Progress value={totalScore} className="h-2.5 min-w-32 flex-1" />
+                <span className="text-xs font-medium text-foreground/70">
+                  {sections.find((sec) => sec.score < sec.max)
+                    ? `Next boost: ${sections.find((sec) => sec.score < sec.max)?.name} — ${sections.find((sec) => sec.score < sec.max)?.tips[0] || 'complete this section'}`
+                    : "Every section is scoring — excellent."}
+                </span>
+              </div>
+            )}
 
             <TabsContent value="builder">
               {!canBuild ? (
@@ -923,7 +955,7 @@ const CVBuilder = () => {
                   }}
                 />
                 {/* Live Preview */}
-                <div className="lg:sticky lg:top-24 lg:self-start">
+                <div id="cv-live-preview" className="scroll-mt-28 lg:sticky lg:top-24 lg:self-start">
                   <div className="bg-card rounded-2xl border border-border p-8 shadow-card">
                     <div className="flex items-center justify-between mb-6">
                       <h3 className="font-display font-semibold text-card-foreground">Live Preview</h3>
@@ -946,7 +978,7 @@ const CVBuilder = () => {
                         </Button>
                       )}
                     </div>
-                    <div className="border border-border rounded-xl p-6 bg-background min-h-[500px] max-h-[70vh] overflow-y-auto text-sm">
+                    <div className="border border-border rounded-xl p-6 bg-background max-h-[75vh] overflow-y-auto text-sm shadow-inner">
                       {fullName ? (
                         <div className="space-y-4">
                           <div>
@@ -963,7 +995,7 @@ const CVBuilder = () => {
                           {summary && (
                             <div>
                               <h4 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1">Professional Summary</h4>
-                              <p className="text-xs text-muted-foreground leading-relaxed">{summary}</p>
+                              <p className="text-[13px] text-foreground/85 leading-relaxed">{summary}</p>
                             </div>
                           )}
                           {experiences.some((e) => e.title || e.company) && (
@@ -973,7 +1005,7 @@ const CVBuilder = () => {
                                 <div key={exp.id} className="mb-3">
                                   <p className="text-xs font-semibold text-foreground">{exp.title}</p>
                                   <p className="text-[11px] text-muted-foreground">{[exp.company, [exp.startDate, exp.endDate].filter(Boolean).join(" – ")].filter(Boolean).join("  |  ")}</p>
-                                  {exp.description && <p className="text-[11px] text-muted-foreground mt-1">{exp.description}</p>}
+                                  {exp.description && <p className="text-[13px] text-foreground/80 leading-relaxed mt-1">{exp.description}</p>}
                                   {exp.achievements && (
                                     <p className="mt-0.5 flex items-start gap-1 text-[11px] italic text-primary/80">
                                       <Award className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
@@ -1017,13 +1049,13 @@ const CVBuilder = () => {
                           )}
                         </div>
                       ) : (
-                        <div className="space-y-4">
-                          <div className="h-8 bg-muted rounded-lg w-2/3" />
-                          <div className="h-4 bg-muted rounded-lg w-1/3" />
+                        <div className="space-y-4" aria-label="CV preview skeleton">
+                          <div className="h-8 animate-pulse bg-muted rounded-lg w-2/3" />
+                          <div className="h-4 animate-pulse bg-muted rounded-lg w-1/3" />
                           <div className="border-t border-border my-4" />
-                          <div className="h-3 bg-muted rounded w-full" />
-                          <div className="h-3 bg-muted rounded w-5/6" />
-                          <div className="h-3 bg-muted rounded w-4/6" />
+                          <div className="h-3 animate-pulse bg-muted rounded w-full" />
+                          <div className="h-3 animate-pulse bg-muted rounded w-5/6" />
+                          <div className="h-3 animate-pulse bg-muted rounded w-4/6" />
                           <p className="text-center text-muted-foreground text-xs mt-8">Start filling in your details to see a live preview</p>
                         </div>
                       )}
@@ -1052,35 +1084,94 @@ const CVBuilder = () => {
 
             <TabsContent value="revamp">
               <div className="mx-auto max-w-3xl space-y-6">
-                <div className="overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-primary/10 via-card to-secondary/10 p-8 text-center shadow-card">
-                  <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-accent shadow-lg">
-                    <Wand2 className="h-7 w-7 text-secondary-foreground" />
+                <div className="overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-primary/10 via-card to-secondary/10 p-6 shadow-card sm:p-8">
+                  <div className="text-center">
+                    <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-accent shadow-lg">
+                      <Wand2 className="h-7 w-7 text-secondary-foreground" />
+                    </div>
+                    <h2 className="font-display text-2xl font-bold text-foreground">AI CV Revamp</h2>
+                    <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+                      Upload your existing CV (PDF, DOCX or TXT) and target a real job.
+                      <span className="font-semibold text-foreground"> Preview is free</span>, pay
+                      <span className="font-semibold text-foreground"> KES 5 only when you download</span> the revamped CV.
+                    </p>
                   </div>
-                  <h2 className="font-display text-2xl font-bold text-foreground">AI CV Revamp</h2>
-                  <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-                    Upload your existing CV (PDF, DOCX or TXT). AI rewrites it to ATS standard —
-                    <span className="font-semibold text-foreground"> preview is free</span>, pay
-                    <span className="font-semibold text-foreground"> KES 5 only when you download</span> the revamped CV.
-                  </p>
-                  <label className="mx-auto mt-6 block max-w-sm cursor-pointer">
-                    <span className="flex h-12 items-center justify-center gap-2 rounded-xl bg-gradient-accent px-4 text-sm font-bold text-secondary-foreground shadow-lg transition hover:opacity-95">
-                      {revampBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                      {revampBusy ? "Revamping your CV…" : "Upload CV for free preview"}
+
+                  <div className="mt-7 rounded-3xl border border-border/70 bg-card/80 p-5 shadow-sm sm:p-6">
+                    <RevampRolePicker
+                      targetRole={revampRole}
+                      onTargetRole={setRevampRole}
+                      jobAdvert={revampAdvert}
+                      onJobAdvert={setRevampAdvert}
+                      disabled={revampBusy}
+                    />
+                  </div>
+
+                  <label className="mx-auto mt-6 block max-w-md cursor-pointer">
+                    <span className="flex h-13 min-h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-accent px-4 py-3 text-center text-sm font-bold text-secondary-foreground shadow-lg transition hover:opacity-95 active:scale-[0.99]">
+                      {revampBusy ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <Upload className="h-4 w-4 shrink-0" />}
+                      {revampBusy ? `Revamping for ${revampRole}…` : `Upload CV — revamp for ${revampRole}`}
                     </span>
                     <input type="file" accept=".pdf,.docx,.txt,application/pdf" className="sr-only" disabled={revampBusy}
                       onChange={(e) => { handleRevampUpload(e.target.files?.[0]); e.target.value = ""; }} />
                   </label>
                   <div className="mt-6 grid grid-cols-3 gap-3 text-center text-xs text-muted-foreground">
-                    <div className="rounded-xl bg-background/70 px-2 py-3"><span className="block text-base font-bold text-foreground">1</span>Upload CV</div>
-                    <div className="rounded-xl bg-background/70 px-2 py-3"><span className="block text-base font-bold text-foreground">2</span>Free AI preview</div>
+                    <div className="rounded-xl bg-background/70 px-2 py-3"><span className="block text-base font-bold text-foreground">1</span>Pick target job</div>
+                    <div className="rounded-xl bg-background/70 px-2 py-3"><span className="block text-base font-bold text-foreground">2</span>AI free preview</div>
                     <div className="rounded-xl bg-background/70 px-2 py-3"><span className="block text-base font-bold text-foreground">3</span>KES 5 to download</div>
                   </div>
-                  {atsTips.length > 0 && (
+
+                  {revampBusy && (
+                    <div className="mt-6 space-y-3 rounded-3xl border border-border bg-card/80 p-5 text-left" role="status" aria-label="Revamping your CV">
+                      <p className="flex items-center gap-2 text-sm font-bold text-foreground"><Loader2 className="h-4 w-4 animate-spin text-primary" /> Tailoring your CV for {revampRole}…</p>
+                      <div className="h-5 w-1/2 animate-pulse rounded bg-muted" />
+                      <div className="h-3 w-full animate-pulse rounded bg-muted" />
+                      <div className="h-3 w-5/6 animate-pulse rounded bg-muted" />
+                      <div className="flex gap-2">{[1,2,3,4].map((i) => <div key={i} className="h-6 w-20 animate-pulse rounded-full bg-muted" />)}</div>
+                    </div>
+                  )}
+                  {revampReport && (
+                    <div className="mt-6 space-y-3 rounded-3xl border border-success/30 bg-success/5 p-5 text-left">
+                      <p className="flex items-center gap-2 font-display text-base font-bold text-foreground">
+                        <CheckCircle2 className="h-5 w-5 text-success" /> Revamped for {revampReport.role}
+                      </p>
+                      {revampReport.matchSummary && <p className="text-sm leading-relaxed text-muted-foreground">{revampReport.matchSummary}</p>}
+                      {revampReport.keywordsAdded.length > 0 && (
+                        <div>
+                          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">ATS keywords added (supported by your CV)</p>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {revampReport.keywordsAdded.map((k) => (
+                              <span key={k} className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">{k}</span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {revampReport.removedIrrelevant.length > 0 && (
+                        <p className="text-xs leading-relaxed text-muted-foreground">
+                          <span className="font-bold text-foreground">Removed / shortened as unnecessary:</span> {revampReport.removedIrrelevant.join(" · ")}
+                        </p>
+                      )}
+                      {revampReport.gaps.length > 0 && (
+                        <div className="rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+                          <span className="font-bold text-foreground">Honest gaps for this role</span> — not in your CV, so AI did not invent them: {revampReport.gaps.join(" · ")}
+                        </div>
+                      )}
+                      {atsTips.length > 0 && (
+                        <p className="text-xs leading-relaxed text-muted-foreground">
+                          <span className="font-bold text-foreground">ATS tips:</span> {atsTips.join(" · ")}
+                        </p>
+                      )}
+                      <Button onClick={() => setActiveTab("builder")} className="rounded-xl bg-gradient-primary text-primary-foreground">
+                        View preview &amp; download — KES 5
+                      </Button>
+                    </div>
+                  )}
+                  {!revampReport && atsTips.length > 0 && (
                     <div className="mt-5 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-left text-xs text-muted-foreground">
                       <span className="font-bold text-foreground">ATS tips from your revamp:</span> {atsTips.join(" · ")}
                     </div>
                   )}
-                  {revampPreview && (
+                  {revampPreview && !revampReport && (
                     <div className="mt-5 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-foreground">
                       <CheckCircle2 className="mr-1.5 inline h-4 w-4 text-success" />
                       Your revamped CV preview is ready in the Build tab.
@@ -1195,7 +1286,7 @@ const CVBuilder = () => {
                 </div>
               </div>
               <h3 className="mb-4 font-display text-lg font-bold text-foreground">Templates</h3>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
                 {templates.map((tmpl, i) => {
                   const isLocked = tierOrder[tmpl.tier] > tierOrder[subscriptionTier];
                   return (
@@ -1209,13 +1300,30 @@ const CVBuilder = () => {
                         isLocked ? "opacity-70" : ""
                       } ${selectedTemplate === tmpl.id ? "border-primary ring-2 ring-primary/20" : "border-border"}`}
                     >
-                      <div className="aspect-[3/4] bg-muted flex items-center justify-center relative overflow-hidden">
-                        <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-secondary/5" />
-                        {isLocked ? (
-                          <Lock className="h-14 w-14 text-muted-foreground/30" />
-                        ) : (
-                          <Layout className="h-14 w-14 text-muted-foreground/20 group-hover:text-primary/40 group-hover:scale-110 transition-all duration-300" />
+                      <div className="relative aspect-[4/5] overflow-hidden bg-white p-5 text-left">
+                        <div className="absolute inset-x-0 top-0 h-2" style={{ background: tmpl.accent }} />
+                        <p className="font-display text-lg font-bold leading-tight text-slate-900">{fullName || "Your Name"}</p>
+                        <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider" style={{ color: tmpl.accent }}>{tmpl.industry}</p>
+                        <div className="mt-3 space-y-1.5">
+                          {[92, 100, 84, 96, 70].map((w, j) => <div key={j} className="h-1.5 rounded bg-slate-200" style={{ width: `${w}%` }} />)}
+                        </div>
+                        <p className="mt-4 text-[10px] font-bold uppercase tracking-widest text-slate-500">Experience</p>
+                        <div className="mt-1.5 space-y-1.5">
+                          {[100, 88, 94, 76].map((w, j) => <div key={j} className="h-1.5 rounded bg-slate-200" style={{ width: `${w}%` }} />)}
+                        </div>
+                        <div className="mt-4 flex flex-wrap gap-1.5">
+                          {["ATS", "Skills", "Results"].map((k) => <span key={k} className="rounded-full px-2 py-0.5 text-[10px] font-bold text-white" style={{ background: tmpl.accent }}>{k}</span>)}
+                        </div>
+                        {isLocked && (
+                          <div className="absolute inset-0 flex items-center justify-center bg-white/55">
+                            <Lock className="h-14 w-14 text-slate-400" />
+                          </div>
                         )}
+                        <button type="button" aria-label={`Enlarge ${tmpl.name} template`}
+                          onClick={(e) => { e.stopPropagation(); setEnlargeTemplate(tmpl); }}
+                          className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full bg-slate-900/85 px-3 py-1.5 text-[11px] font-bold text-white shadow transition hover:bg-slate-900 active:scale-95">
+                          <Maximize2 className="h-3 w-3" /> Enlarge
+                        </button>
                         {selectedTemplate === tmpl.id && (
                           <div className="absolute top-3 right-3 bg-primary text-primary-foreground text-[10px] font-bold px-2.5 py-1 rounded-lg">Active</div>
                         )}
@@ -1228,8 +1336,9 @@ const CVBuilder = () => {
                         )}
                       </div>
                       <div className="p-5">
-                        <h4 className="font-display font-semibold text-card-foreground">{tmpl.name}</h4>
-                        <p className="text-xs text-muted-foreground mt-0.5">{tmpl.industry}</p>
+                        <h4 className="font-display text-lg font-bold text-card-foreground">{tmpl.name}</h4>
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mt-0.5">{tmpl.industry}</p>
+                        <p className="mt-2 text-sm leading-relaxed text-foreground/80"><span className="font-bold text-foreground">Best for:</span> {tmpl.bestFor}</p>
                         <div className="flex items-center justify-between mt-4">
                           <div className="flex items-center gap-1.5">
                             <div className="w-2 h-2 rounded-full bg-success" />
@@ -1256,6 +1365,71 @@ const CVBuilder = () => {
           </Tabs>
         </div>
       </div>
+
+      {/* Mobile sticky Preview / Download */}
+      {activeTab === "builder" && canBuild && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_30px_rgba(0,0,0,0.12)] backdrop-blur lg:hidden">
+          <div className="mx-auto flex max-w-xl items-center gap-3">
+            <span className={`shrink-0 text-center font-display text-base font-bold leading-none ${totalScore >= 70 ? "text-success" : totalScore >= 40 ? "text-warning" : "text-destructive"}`}>
+              {totalScore}%<span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">ATS</span>
+            </span>
+            <Button variant="outline" className="h-12 flex-1 rounded-xl font-bold"
+              onClick={() => document.getElementById("cv-live-preview")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+              <Eye className="mr-1.5 h-4 w-4" /> Preview
+            </Button>
+            <Button onClick={startPaidExport} disabled={downloading} className="h-12 flex-[1.4] rounded-xl bg-gradient-primary font-bold text-primary-foreground shadow-glow">
+              {downloading ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Download className="mr-1.5 h-4 w-4" />}
+              {revampPreview ? "Download — KES 5" : buildsRemaining > 0 ? `Download (${buildsRemaining} left)` : "Download"}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Enlarged template preview */}
+      <Dialog open={!!enlargeTemplate} onOpenChange={(open) => { if (!open) setEnlargeTemplate(null); }}>
+        <DialogContent className="max-h-[92vh] max-w-lg overflow-y-auto rounded-3xl p-0">
+          {enlargeTemplate && (
+            <div>
+              <div className="relative bg-white p-8 text-left sm:p-10">
+                <div className="absolute inset-x-0 top-0 h-2.5" style={{ background: enlargeTemplate.accent }} />
+                <DialogTitle className="sr-only">{enlargeTemplate.name} template preview</DialogTitle>
+                <p className="font-display text-3xl font-bold leading-tight text-slate-900">{fullName || "Your Name"}</p>
+                <p className="mt-1 text-sm font-bold uppercase tracking-widest" style={{ color: enlargeTemplate.accent }}>{enlargeTemplate.industry}</p>
+                <p className="mt-2 text-sm text-slate-600">{[email, phone, location].filter(Boolean).join("  |  ") || "email@example.com  |  07XX XXX XXX  |  Nairobi, Kenya"}</p>
+                <p className="mt-6 text-xs font-bold uppercase tracking-widest text-slate-500">Professional Summary</p>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-700">{summary || "A sharp, role-targeted summary of your experience, strongest skills and measurable results — written to pass ATS screening and impress recruiters."}</p>
+                <p className="mt-6 text-xs font-bold uppercase tracking-widest text-slate-500">Work Experience</p>
+                <p className="mt-1.5 text-sm font-bold text-slate-900">{experiences.find((e) => e.title)?.title || "Your Job Title"}</p>
+                <p className="text-sm leading-relaxed text-slate-700">{experiences.find((e) => e.description)?.description || "Achievement-led bullet points with strong action verbs and ATS keywords your experience genuinely supports."}</p>
+                <p className="mt-6 text-xs font-bold uppercase tracking-widest text-slate-500">Skills</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {(skills.length ? skills.slice(0, 10) : ["Communication", "Teamwork", "Problem-solving", "Time management"]).map((k) => (
+                    <span key={k} className="rounded-full px-2.5 py-1 text-xs font-bold text-white" style={{ background: enlargeTemplate.accent }}>{k}</span>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-3 p-6">
+                <p className="font-display text-xl font-bold text-foreground">{enlargeTemplate.name}</p>
+                <p className="text-sm leading-relaxed text-foreground/80"><span className="font-bold">Best for:</span> {enlargeTemplate.bestFor}</p>
+                <p className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground"><span className="h-2 w-2 rounded-full bg-success" /> ATS {enlargeTemplate.ats}% · {enlargeTemplate.industry}</p>
+                <div className="flex gap-3 pt-1">
+                  <Button variant="outline" className="h-11 flex-1 rounded-xl" onClick={() => setEnlargeTemplate(null)}><X className="mr-1.5 h-4 w-4" /> Close</Button>
+                  {tierOrder[enlargeTemplate.tier] > tierOrder[subscriptionTier] ? (
+                    <Button className="h-11 flex-1 rounded-xl bg-gradient-primary font-bold text-primary-foreground" onClick={() => { window.location.href = "/#pricing"; }}>
+                      <Lock className="mr-1.5 h-4 w-4" /> Upgrade to use
+                    </Button>
+                  ) : (
+                    <Button className="h-11 flex-1 rounded-xl bg-gradient-primary font-bold text-primary-foreground"
+                      onClick={() => { selectTemplate(enlargeTemplate); setEnlargeTemplate(null); }}>
+                      <CheckCircle2 className="mr-1.5 h-4 w-4" /> Use this template
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
       <Footer />
     </div>
   );

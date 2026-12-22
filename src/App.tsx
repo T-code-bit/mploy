@@ -121,13 +121,16 @@ const AdultChrome = () => {
   const { pathname } = useLocation();
   const isKids = pathname === "/kids" || pathname.startsWith("/kids/");
   const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
+  // CV builder is a focus workspace: no app banner, promos or chat
+  // bubble competing with the form / sticky mobile actions.
+  const isCvBuilder = pathname === "/cv-builder";
   return (
     <>
       <CookieConsent />
-      {!isKids && <BackToTop />}
-      {!isKids && <DeferredChatbot />}
-      {!isKids && !isAdmin && <PromoBanners />}
-      {!isKids && !isAdmin && <AppDownloadBanner />}
+      {!isKids && !isCvBuilder && <BackToTop />}
+      {!isKids && !isCvBuilder && <DeferredChatbot />}
+      {!isKids && !isAdmin && !isCvBuilder && <PromoBanners />}
+      {!isKids && !isAdmin && !isCvBuilder && <AppDownloadBanner />}
     </>
   );
 };

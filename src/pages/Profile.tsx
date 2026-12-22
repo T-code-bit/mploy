@@ -20,6 +20,7 @@ import { isAppMode } from "@/lib/app-shell";
 import PaymentReceipts from "@/components/payment/PaymentReceipts";
 import { TrustScoreCard } from "@/components/uniqueness/TrustScore";
 import { WhatsAppAlertsCard } from "@/components/uniqueness/WhatsAppAlerts";
+import { HatsCard } from "@/components/HatsCard";
 
 const Profile = () => {
   usePageTitle("Profile Settings");
@@ -228,6 +229,7 @@ const Profile = () => {
 
             {user && (
               <div className="mt-6 space-y-6">
+                <HatsCard />
                 <TrustScoreCard userId={user.id} />
                 <WhatsAppAlertsCard />
               </div>

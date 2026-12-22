@@ -35,6 +35,7 @@ const GROUPS: { title: string; items: { href: string; label: string; icon: typeo
       { href: "/dashboard", label: "My Dashboard", icon: LayoutDashboard },
       { href: "/family", label: "Family Account", icon: Users },
       { href: "/profile", label: "My Profile", icon: User },
+      { href: "/employer", label: "Employer Portal", icon: Building2 },
       { href: "/seller/dashboard", label: "Seller Dashboard", icon: ShoppingBag },
       { href: "/seller/register", label: "Become a Seller", icon: ShoppingBag },
       { href: "/app/notifications", label: "Notifications", icon: Bell },

@@ -13,6 +13,7 @@ import { motion } from "framer-motion";
 import mployLogo from "@/assets/mploy-logo.png";
 import usePageTitle from "@/hooks/usePageTitle";
 import { friendlyAuthError, isReservedEmail, RESERVED_EMAIL_MESSAGE } from "@/lib/auth-errors";
+import { EXISTING_EMAIL_GUIDANCE, isExistingEmailSignup } from "@/lib/hats";
 
 const RETURN_TO_KEY = "mploy-auth-return-to";
 
@@ -199,6 +200,12 @@ const Auth = () => {
         const { data, error } = await supabase.functions.invoke("account-auth", {
           body: { action: "signup", email: cleanEmail(signupEmail), password: signupPassword, fullName, role: "employer", employerCode: signupEmployerCode },
         });
+        if (data?.code === "email_exists" || /already has an M-Ploy account/i.test(data?.error ?? "")) {
+          setLoginEmail(cleanEmail(signupEmail));
+          setActiveTab("login");
+          toast.info(EXISTING_EMAIL_GUIDANCE);
+          return;
+        }
         if (error || data?.error) throw new Error(data?.error || error?.message || "Employer sign-up failed");
         await setSessionFromResponse(data);
         toast.success(`Welcome, ${displayNameFor(data.user, fullName)}! Your account is ready.`);
@@ -215,7 +222,20 @@ const Auth = () => {
           data: { full_name: fullName },
         },
       });
+      if (error && isExistingEmailSignup(error.message, null)) {
+        setLoginEmail(cleanEmail(signupEmail));
+        setActiveTab("login");
+        toast.info(EXISTING_EMAIL_GUIDANCE);
+        return;
+      }
       if (error) throw error;
+      if (isExistingEmailSignup(null, data.user?.identities)) {
+        // Same email already registered: guide to sign in + add hat, never duplicate.
+        setLoginEmail(cleanEmail(signupEmail));
+        setActiveTab("login");
+        toast.info(EXISTING_EMAIL_GUIDANCE);
+        return;
+      }
       if (!data.session) {
         toast.success("Account created. Check your email to confirm, then sign in.");
       } else {
@@ -451,6 +471,11 @@ const Auth = () => {
                     </div>
                   </div>
 
+                  <p className="text-[11px] text-muted-foreground">
+                    One login, multiple roles: the same email can be a job seeker, an
+                    employer and a seller. Already have an account? Sign in and add
+                    the extra role from your Profile — no second account needed.
+                  </p>
                   {signupRole === "employer" && (
                     <div className="space-y-2">
                       <Label htmlFor="signup-employer-code" className="flex items-center gap-1.5">

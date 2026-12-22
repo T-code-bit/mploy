@@ -5,6 +5,7 @@ import { Menu, X, LogOut, ChevronDown, Home, Briefcase, FileText, GraduationCap,
 import mployLogo from "@/assets/mploy-logo.png";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
+import { HatSwitcherItems } from "@/components/HatSwitcher";
 import { FestiveGreetingBar, FestiveLights } from "@/components/FestiveSeason";
 import { useFestiveSeason } from "@/hooks/useFestiveSeason";
 import {
@@ -20,7 +21,7 @@ const Navbar = ({ overlay = false }: { overlay?: boolean }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, profile, userRole, signOut } = useAuth();
+  const { user, profile, userRole, hats, signOut } = useAuth();
 
   const navLinks = [
     { label: "Home", href: "/", icon: Home },
@@ -33,7 +34,8 @@ const Navbar = ({ overlay = false }: { overlay?: boolean }) => {
     { label: "Counties", href: "/counties", icon: MapIcon },
     { label: "Mock Interview", href: "/mock-interview", icon: Mic },
     ...(user && userRole !== "admin" ? [{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard }] : []),
-    ...(userRole === "employer" ? [{ label: "Employer Portal", href: "/employer", icon: Building2 }] : []),
+    ...(hats.employer ? [{ label: "Employer Portal", href: "/employer", icon: Building2 }] : []),
+    ...(hats.seller ? [{ label: "Seller Dashboard", href: "/seller/dashboard", icon: Store }] : []),
     ...(userRole === "admin" ? [{ label: "Admin Console", href: "/admin", icon: Shield }] : []),
   ];
 
@@ -109,6 +111,7 @@ const Navbar = ({ overlay = false }: { overlay?: boolean }) => {
                 <DropdownMenuItem onClick={() => navigate("/profile")} className="rounded-lg">
                   Profile Settings
                 </DropdownMenuItem>
+                <HatSwitcherItems />
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={handleSignOut} className="text-destructive rounded-lg">
                   <LogOut className="h-4 w-4 mr-2" /> Sign Out

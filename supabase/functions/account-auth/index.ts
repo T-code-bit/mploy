@@ -55,11 +55,11 @@ serve(async (req) => {
     const fullName = cleanText(body.fullName) || email.split("@")[0] || "M-Ploy User";
     const role = safeRole(body.role);
 
-    if (!email || !password) return json({ error: "Email and password are required" }, 400);
+    if (action !== "activate_employer" && (!email || !password)) return json({ error: "Email and password are required" }, 400);
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || isReservedEmail(email)) {
       return json({ error: "Please use a real email address you can access — example/test addresses cannot receive confirmation mail." }, 400);
     }
-    if (password.length < 6) return json({ error: "Password must be at least 6 characters" }, 400);
+    if (action !== "activate_employer" && password.length < 6) return json({ error: "Password must be at least 6 characters" }, 400);
 
     const url = Deno.env.get("SUPABASE_URL") ?? "";
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -68,18 +68,28 @@ serve(async (req) => {
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const anon = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
+    // Multi-hat: adding a hat inserts a user_roles row; it never replaces
+    // existing hats and never overwrites an existing profile.
     const syncAccount = async (userId: string, nextRole: AppRole, name: string, avatar?: string | null) => {
-      const { error: profileError } = await admin.from("profiles").upsert(
-        { user_id: userId, full_name: name, avatar_url: avatar ?? null, role: nextRole },
-        { onConflict: "user_id" }
-      );
-      if (profileError) throw profileError;
+      const { data: existing } = await admin.from("profiles").select("user_id").eq("user_id", userId).maybeSingle();
+      if (!existing) {
+        const { error: profileError } = await admin.from("profiles").insert(
+          { user_id: userId, full_name: name, avatar_url: avatar ?? null, role: nextRole }
+        );
+        if (profileError) throw profileError;
+      }
+      for (const hat of ["job_seeker", nextRole] as AppRole[]) {
+        const { error: roleError } = await admin.from("user_roles").upsert(
+          { user_id: userId, role: hat },
+          { onConflict: "user_id,role" }
+        );
+        if (roleError) throw roleError;
+      }
+    };
 
-      const { error: roleError } = await admin.from("user_roles").upsert(
-        { user_id: userId, role: nextRole },
-        { onConflict: "user_id,role" }
-      );
-      if (roleError) throw roleError;
+    const rolesOf = async (userId: string): Promise<string[]> => {
+      const { data } = await admin.from("user_roles").select("role").eq("user_id", userId);
+      return (data ?? []).map((row: { role: string }) => row.role);
     };
 
     const resolveRole = async (authUser: { id: string; user_metadata?: Record<string, unknown> }): Promise<"admin" | AppRole> => {
@@ -99,6 +109,20 @@ serve(async (req) => {
       }
       return { data };
     };
+
+    if (action === "activate_employer") {
+      // Signed-in user adds the employer hat to the SAME account/email.
+      const authHeader = req.headers.get("Authorization") ?? "";
+      const { data: caller, error: callerError } = await admin.auth.getUser(authHeader.replace(/^Bearer\s+/i, ""));
+      if (callerError || !caller.user) return json({ error: "Sign in first, then activate the employer role on this account." }, 401);
+      const check = await employerCodeCheck(admin, req, body.employerCode);
+      if (check === "locked") return json({ error: "Too many attempts. Try again in 15 minutes." }, 429);
+      if (check !== "ok") return json({ error: "Invalid employer access code" }, 403);
+      await syncAccount(caller.user.id, "employer",
+        caller.user.user_metadata?.full_name || caller.user.email?.split("@")[0] || "M-Ploy User",
+        caller.user.user_metadata?.avatar_url || null);
+      return json({ ok: true, role: "employer", roles: await rolesOf(caller.user.id) });
+    }
 
     if (action === "signup") {
       if (role !== "employer") {
@@ -122,7 +146,12 @@ serve(async (req) => {
       }
 
       const signedIn = await signIn();
-      if (signedIn.error) return json({ error: signedIn.error }, signedIn.status);
+      if (signedIn.error) {
+        // Email already has an account (e.g. job seeker adding employer):
+        // never create a duplicate; guide to sign in, then activate the hat.
+        if (createError) return json({ error: "This email already has an M-Ploy account — one login works for every role. Sign in with the same email and password, then add the Employer role from your Profile. No second account needed.", code: "email_exists" }, 409);
+        return json({ error: signedIn.error }, signedIn.status);
+      }
       if (!signedIn.data) return json({ error: "Unable to sign in" }, 401);
       const sessionData = signedIn.data;
 
@@ -132,6 +161,7 @@ serve(async (req) => {
         refresh_token: sessionData.session.refresh_token,
         user: sessionData.user,
         role,
+        roles: await rolesOf(sessionData.user.id),
         created: !createError && !!created.user,
       });
     }
@@ -170,6 +200,7 @@ serve(async (req) => {
         refresh_token: sessionData.session.refresh_token,
         user,
         role: nextRole,
+        roles: await rolesOf(user.id),
       });
     }
 

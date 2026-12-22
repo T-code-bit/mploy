@@ -16,12 +16,20 @@ export type UserRole = "job_seeker" | "employer" | "admin";
 export const canAccess = (
   role: UserRole | null | undefined,
   requiredRole?: UserRole,
+): boolean => canAccessRoles(role ? [role] : [], requiredRole);
+
+/** Multi-hat guard: access if ANY held hat satisfies the requirement.
+ * Admin passes everything; employer/seller hats never pass an admin guard;
+ * job-seeker areas accept the job_seeker or employer hat. */
+export const canAccessRoles = (
+  roles: readonly UserRole[],
+  requiredRole?: UserRole,
 ): boolean => {
-  if (!role) return false;
-  if (role === "admin") return true;
+  if (!roles.length) return false;
+  if (roles.includes("admin")) return true;
   if (!requiredRole) return true;
-  if (requiredRole === "job_seeker") return role === "job_seeker" || role === "employer";
-  return role === requiredRole;
+  if (requiredRole === "job_seeker") return roles.includes("job_seeker") || roles.includes("employer");
+  return roles.includes(requiredRole);
 };
 
 export const homeForRole = (role: UserRole | null | undefined): string => {
@@ -36,7 +44,7 @@ interface ProtectedRouteProps {
 }
 
 const ProtectedRoute = ({ children, requiredRole }: ProtectedRouteProps) => {
-  const { user, userRole, loading } = useAuth();
+  const { user, userRole, roles, loading } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -56,8 +64,9 @@ const ProtectedRoute = ({ children, requiredRole }: ProtectedRouteProps) => {
   // a null role here is treated as least-privileged rather than spinning
   // forever. It can never satisfy employer/admin guards.
   const effectiveRole: UserRole = userRole ?? "job_seeker";
+  const effectiveRoles: UserRole[] = roles.length ? roles : [effectiveRole];
 
-  if (!canAccess(effectiveRole, requiredRole)) {
+  if (!canAccessRoles(effectiveRoles, requiredRole)) {
     return <Navigate to={homeForRole(effectiveRole)} replace />;
   }
 

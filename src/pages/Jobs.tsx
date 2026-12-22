@@ -342,8 +342,8 @@ const Jobs = () => {
       navigate("/auth", { state: { from: "/jobs" } });
       return;
     }
-    if (userRole === "employer") {
-      toast.error("Employers cannot apply for jobs");
+    if (job.employer_id === user.id) {
+      toast.error("You posted this job, so you cannot apply to it. Switch to your Employer role to manage applicants.");
       return;
     }
     setSelectedJob(job);
@@ -352,7 +352,7 @@ const Jobs = () => {
 
   const hasApplied = (jobId: string) => myApplications.includes(jobId);
 
-  const isOwner = (job: any) => user && userRole === "employer" && job.employer_id === user.id;
+  const isOwner = (job: any) => Boolean(user && job.employer_id === user.id);
 
   const deleteJobMutation = useMutation({
     mutationFn: async (id: string) => {

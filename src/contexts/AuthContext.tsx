@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode, useCallback 
 import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { SubscriptionTier } from "@/lib/subscription";
+import { hatsFrom, type Hat, type Hats } from "@/lib/hats";
 
 type UserRole = "job_seeker" | "employer" | "admin";
 
@@ -22,6 +23,10 @@ interface AuthContextType {
   session: Session | null;
   profile: Profile | null;
   userRole: UserRole | null;
+  roles: UserRole[];
+  hats: Hats;
+  activeHat: Hat;
+  setActiveHat: (hat: Hat) => void;
   loading: boolean;
   subscriptionTier: SubscriptionTier;
   subscriptionEnd: string | null;
@@ -36,6 +41,10 @@ const AuthContext = createContext<AuthContextType>({
   session: null,
   profile: null,
   userRole: null,
+  roles: [],
+  hats: { jobSeeker: false, employer: false, seller: false, admin: false },
+  activeHat: "job_seeker",
+  setActiveHat: () => {},
   loading: true,
   subscriptionTier: "free",
   subscriptionEnd: null,
@@ -84,6 +93,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [userRole, setUserRole] = useState<UserRole | null>(null);
+  const [roles, setRoles] = useState<UserRole[]>([]);
+  const [hats, setHats] = useState<Hats>({ jobSeeker: false, employer: false, seller: false, admin: false });
+  const [activeHat, setActiveHatState] = useState<Hat>(() => {
+    try { const v = localStorage.getItem("mploy-active-hat"); return v === "employer" || v === "seller" || v === "admin" ? v : "job_seeker"; } catch { return "job_seeker"; }
+  });
+  const setActiveHat = useCallback((hat: Hat) => {
+    setActiveHatState(hat);
+    try { localStorage.setItem("mploy-active-hat", hat); } catch { /* ignore */ }
+  }, []);
   const [loading, setLoading] = useState(true);
   const [subscriptionTier, setSubscriptionTier] = useState<SubscriptionTier>("free");
   const [subscriptionEnd, setSubscriptionEnd] = useState<string | null>(null);
@@ -100,24 +118,44 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const roleRequest = supabase
         .from("user_roles")
         .select("role")
+        .eq("user_id", authUser.id);
+      const sellerRequest = supabase
+        .from("seller_accounts")
+        .select("id")
         .eq("user_id", authUser.id)
         .maybeSingle();
 
       // Never spin forever: if either lookup stalls, fall back to the
       // least-privileged role and the display-only profile.
       const result = await withTimeout(
-        Promise.all([profileRequest, roleRequest]),
+        Promise.all([profileRequest, roleRequest, sellerRequest]),
         ROLE_RESOLVE_TIMEOUT_MS,
       );
 
       if (!result) {
         setProfile(fallback);
         setUserRole("job_seeker");
+        setRoles(["job_seeker"]);
+        setHats(hatsFrom(["job_seeker"], false));
         return;
       }
 
-      const [{ data, error }, { data: roleData }] = result;
-      const resolvedRole: UserRole = isUserRole(roleData?.role) ? roleData.role : "job_seeker";
+      const [{ data, error }, { data: roleRows }, { data: sellerRow }] = result;
+      const resolvedRoles = (roleRows ?? []).map((r: { role: unknown }) => r.role).filter(isUserRole);
+      const effectiveRoles: UserRole[] = resolvedRoles.length ? resolvedRoles : ["job_seeker"];
+      const resolvedHats = hatsFrom(effectiveRoles, Boolean(sellerRow));
+      setRoles(effectiveRoles);
+      setHats(resolvedHats);
+      // Primary role for legacy consumers: admin wins; otherwise the hat
+      // the user last switched to (employer/job_seeker), never seller/admin
+      // by accident.
+      const resolvedRole: UserRole = resolvedHats.admin
+        ? "admin"
+        : activeHat === "employer" && resolvedHats.employer
+          ? "employer"
+          : effectiveRoles.includes("employer") && !effectiveRoles.includes("job_seeker")
+            ? "employer"
+            : "job_seeker";
       setUserRole(resolvedRole);
 
       if (data) {
@@ -141,7 +179,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setProfile(fallback);
       setUserRole("job_seeker");
     }
-  }, []);
+  }, [activeHat]);
 
   const refreshProfile = useCallback(async () => {
     if (!user) return;
@@ -198,6 +236,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         } else {
           setProfile(null);
           setUserRole(null);
+          setRoles([]);
+          setHats({ jobSeeker: false, employer: false, seller: false, admin: false });
           setSubscriptionTier("free");
           setSubscriptionEnd(null);
           setLoading(false);
@@ -223,13 +263,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     await supabase.auth.signOut();
     setProfile(null);
     setUserRole(null);
+    setRoles([]);
+    setHats({ jobSeeker: false, employer: false, seller: false, admin: false });
     setSubscriptionTier("free");
     setSubscriptionEnd(null);
   };
 
   return (
     <AuthContext.Provider value={{
-      user, session, profile, userRole, loading,
+      user, session, profile, userRole, roles, hats, activeHat, setActiveHat, loading,
       subscriptionTier, subscriptionEnd, subscriptionLoading,
       refreshSubscription, refreshProfile, signOut,
     }}>

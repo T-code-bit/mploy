@@ -25,7 +25,7 @@ const STEPS = [
   {
     icon: UserPlus,
     title: "1. Create your account",
-    body: "Sign up on M-Ploy with your email and set your own password. If the M-Ploy team invited you, open the invite email (check Spam/Junk), tap the link, and set your password there. Never share your password or any one-time code (OTP) with anyone — M-Ploy will never ask for them.",
+    body: "One login, multiple roles: if you already use M-Ploy as a job seeker or employer, sign in with that same email — do not create a second account. Selling is added to your existing account. New here? Sign up on M-Ploy with your email and set your own password. If the M-Ploy team invited you, open the invite email (check Spam/Junk), tap the link, and set your password there. Never share your password or any one-time code (OTP) with anyone — M-Ploy will never ask for them.",
   },
   {
     icon: Store,

@@ -182,6 +182,12 @@ export const setParentPin = async (pin: string, oldPin?: string): Promise<boolea
   return data === true;
 };
 
+export const kidsPinResetRequired = async (): Promise<boolean> => {
+  const { data, error } = await rpc<boolean>("kids_pin_reset_required");
+  if (error) return false;
+  return data === true;
+};
+
 export const verifyParentPin = async (pin: string): Promise<boolean> => {
   const { data, error } = await rpc<boolean>("verify_kids_parent_pin", { p_pin: pin });
   if (error) throw error;

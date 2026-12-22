@@ -15,6 +15,7 @@ import {
   formatBytes,
   type AppReleaseMetadata,
 } from "@/lib/app-download";
+import ShareApp from "@/components/app/ShareApp";
 import { canPromptInstall, detectPlatform, isStandalonePwa, onInstallPromptChange, promptInstall } from "@/lib/pwa";
 
 const DownloadPage = () => {
@@ -208,6 +209,14 @@ const DownloadPage = () => {
             </Link>
             .
           </p>
+          <section className="mt-10" aria-label="Share or link another device">
+            <h2 className="font-display text-2xl font-bold text-foreground text-center mb-2">Share it, or link another device</h2>
+            <p className="text-muted-foreground text-center leading-relaxed mb-5">
+              Scan the QR code with another phone to install, then sign in with the same
+              account — your CV, applications and Academy progress sync across devices.
+            </p>
+            <ShareApp />
+          </section>
         </div>
       </main>
       <Footer />

@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
-import { hasParentPin, setParentPin, verifyParentPin } from "@/lib/kids-api";
+import { hasParentPin, kidsPinResetRequired, setParentPin, verifyParentPin } from "@/lib/kids-api";
 import { friendlyKidsError, isValidParentPin, requiresParentPin } from "@/lib/kids-learning";
 
 const KIDS_MODE_KEY = "mploy-kids-mode";
@@ -130,9 +130,10 @@ export const KidsModeProvider = ({ children }: { children: React.ReactNode }) =>
   useEffect(() => {
     if (!gateTarget || !user) return;
     let cancelled = false;
-    hasParentPin()
-      .then((exists) => {
-        if (!cancelled) setPinExists(exists);
+    Promise.all([hasParentPin(), kidsPinResetRequired()])
+      .then(([exists, resetRequired]) => {
+        // Admin-assisted reset: force setting a brand-new PIN.
+        if (!cancelled) setPinExists(resetRequired ? false : exists);
       })
       .catch((error) => {
         if (!cancelled) {

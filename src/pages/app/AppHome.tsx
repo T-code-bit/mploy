@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Briefcase, FileText, GraduationCap, Baby, ShoppingBag, CalendarDays, Bot,
   ChevronRight, MapPin, BadgeCheck, Sparkles, Award, BookOpen, Crown,
-  Share2, Download, HelpCircle, Check, LayoutDashboard,
+  HelpCircle, Check, LayoutDashboard,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,7 +15,7 @@ import useAcademyProgress from "@/hooks/useAcademyProgress";
 import { TOTAL_LESSONS, ACADEMY_COURSES } from "@/lib/academy";
 import { SUBSCRIPTION_TIERS } from "@/lib/subscription";
 import ContactDevelopers from "@/components/app/ContactDevelopers";
-import { shareContent } from "@/lib/notifications";
+import ShareApp from "@/components/app/ShareApp";
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -299,16 +299,7 @@ const AppHome = () => {
             Share M-Ploy with a friend — verified jobs, free Academy lessons and a CV builder that
             remembers your progress.
           </p>
-          <div className="grid grid-cols-2 gap-2.5 mt-4">
-            <button type="button"
-              onClick={() => void shareContent("M-Ploy App", "Verified jobs, Skills Academy, Kids learning and more — get the M-Ploy App.", "https://www.go-mploy.com/download")}
-              className="rounded-2xl bg-primary text-primary-foreground py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-transform">
-              <Share2 className="h-4 w-4" /> Share app
-            </button>
-            <Link to="/download" className="rounded-2xl border border-border py-3 text-sm font-semibold text-foreground inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-transform">
-              <Download className="h-4 w-4" /> Get the app
-            </Link>
-          </div>
+          <div className="mt-4 text-left"><ShareApp compact /></div>
           <p className="text-[11px] text-muted-foreground mt-4 leading-relaxed">
             M-Ploy · Nairobi, Kenya · Mon–Fri 8:00 AM–5:00 PM EAT<br />
             <Link to="/privacy" className="underline">Privacy</Link> · <Link to="/terms" className="underline">Terms</Link> · <Link to="/about" className="underline">About the team</Link>

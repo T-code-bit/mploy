@@ -9,6 +9,8 @@ import usePageTitle from "@/hooks/usePageTitle";
 import { APP_VERSION, APP_VERSION_CODE, APK_DOWNLOAD_URL, isNativeApp } from "@/lib/app-download";
 import { loadPrefs, savePrefs, checkForUpdate, type NotificationPrefs } from "@/lib/app-shell";
 import ContactDevelopers from "@/components/app/ContactDevelopers";
+import LinkedDevices from "@/components/app/LinkedDevices";
+import SecuritySettings from "@/components/app/SecuritySettings";
 import { notificationPermission, requestNotificationPermission, syncLocalReminders, pushStatus, shareContent, type PermissionState } from "@/lib/notifications";
 
 const Row = ({ icon: Icon, title, sub, children }: { icon: typeof Bell; title: string; sub?: string; children?: React.ReactNode }) => (
@@ -133,6 +135,10 @@ const AppSettings = () => {
           <Link to="/privacy" className="block hover:bg-muted/50"><Row icon={Shield} title="Privacy Policy"><ChevronRight className="h-4 w-4 text-muted-foreground" /></Row></Link>
           <Link to="/terms" className="block hover:bg-muted/50"><Row icon={FileText} title="Terms of Service"><ChevronRight className="h-4 w-4 text-muted-foreground" /></Row></Link>
         </section>
+
+        <SecuritySettings />
+
+        <LinkedDevices />
 
         <ContactDevelopers />
 

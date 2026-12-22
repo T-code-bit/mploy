@@ -66,6 +66,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import AdminEvents from "@/components/admin/AdminEvents";
+import KidsPinReset from "@/components/admin/KidsPinReset";
 import JobDescriptionEditor from "@/components/JobDescriptionEditor";
 import ApplicationStatusHistory from "@/components/ApplicationStatusHistory";
 import RichEmailEditor from "@/components/RichEmailEditor";
@@ -2660,6 +2661,7 @@ const Admin = () => {
               Aggregate oversight only. Child profiles belong to parent accounts and
               are not listed here — no display names or other child PII by default.
             </p>
+            <KidsPinReset />
             {kidsStatsQuery.isLoading ? (
               <LoadingState label="Loading Kids oversight…" />
             ) : kidsStatsQuery.isError || !stats ? (

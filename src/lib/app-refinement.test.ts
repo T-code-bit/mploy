@@ -11,7 +11,7 @@ describe("app/website separation + social icons", () => {
   it("app home is detailed and scrollable (v1.3.0)", () => {
     const home = read("../pages/app/AppHome.tsx");
     for (const s of ["ContactDevelopers", "Your Academy certificate journey", "Plans that grow with you",
-      "The Agile Jobseeker", "Quick answers", "Share app", "Latest verified jobs", "Upcoming events"])
+      "The Agile Jobseeker", "Quick answers", "ShareApp", "Latest verified jobs", "Upcoming events"])
       expect(home).toContain(s);
     expect(home).toContain(".limit(5)");
     const more = read("../pages/app/AppMore.tsx");
@@ -50,5 +50,46 @@ describe("app home spacing (v1.2.2)", () => {
     expect(home).toContain("px-5 pt-7");
     expect(home).toContain("space-y-8");
     expect(home).toContain("grid-cols-4 gap-3");
+  });
+});
+
+describe("share app + linked devices (v1.3.1)", () => {
+  it("share sheet, QR, copy link and WhatsApp on download/settings/home", () => {
+    const s = read("../components/app/ShareApp.tsx");
+    for (const x of ["go-mploy.com/download", "api.qrserver.com", "Copy link", "wa.me"]) expect(s).toContain(x);
+    expect(read("../pages/Download.tsx")).toContain("ShareApp");
+    expect(read("../pages/app/AppHome.tsx")).toContain("ShareApp");
+  });
+  it("linked devices honest about session limits", () => {
+    const l = read("../components/app/LinkedDevices.tsx");
+    expect(l).toContain("Add another device");
+    expect(l).toContain("can&apos;t list or sign out your other devices");
+    expect(read("../pages/app/AppSettings.tsx")).toContain("LinkedDevices");
+  });
+});
+
+describe("biometric lock + TOTP 2FA (v1.4.0)", () => {
+  it("app lock is device-level with PIN fallback, kids PIN separate", () => {
+    const l = read("./app-lock.ts");
+    for (const x of ["isUserVerifyingPlatformAuthenticatorAvailable", "userVerification", "SHA-256", "NOT server 2FA"]) expect(l).toContain(x);
+    expect(read("../components/app/AppLock.tsx")).toContain("Kids parent PIN is separate");
+    expect(read("../App.tsx")).toContain("<AppLock />");
+  });
+  it("TOTP via Supabase MFA + manifest biometric permission", () => {
+    const s = read("../components/app/SecuritySettings.tsx");
+    for (const x of ["auth.mfa.enroll", "auth.mfa.verify", "auth.mfa.unenroll"]) expect(s).toContain(x);
+    expect(read("../../android/app/src/main/AndroidManifest.xml")).toContain("USE_BIOMETRIC");
+  });
+});
+
+describe("admin-assisted Kids PIN reset", () => {
+  it("no master code, admin role checked, audit logged, force new PIN", () => {
+    const mig = read("../../supabase/migrations/20261222080000_kids_pin_admin_reset.sql");
+    for (const x of ["has_role", "kids_pin_reset_audit", "pin_reset_required", "gen_random_bytes"])
+      expect(mig).toContain(x);
+    expect(mig).toContain('NO master code');
+    expect(read("../components/admin/KidsPinReset.tsx")).toContain("admin_reset_kids_pin");
+    expect(read("../pages/Admin.tsx")).toContain("<KidsPinReset />");
+    expect(read("../contexts/KidsModeContext.tsx")).toContain("kidsPinResetRequired");
   });
 });

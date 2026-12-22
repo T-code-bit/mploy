@@ -87,3 +87,15 @@ sandbox passkey from the Daraja docs, test number `254708374149`.
   Admin if needed.
 - Duplicate Safaricom callbacks cannot double-extend a subscription
   (idempotent RPC, amount + phone must match the original request).
+
+## Prompt display name
+
+The payee name on the STK PIN prompt (e.g. "Pay KES 10 to BRIAN
+OLELA") is the Till's registered name at Safaricom — Daraja code
+cannot change it. The prompt's account reference is set in code to
+`M-PLOY CV` / `M-PLOY BASIC` / `M-PLOY PREM` (Daraja caps it at 12
+chars) so customers still see the brand and product. To make the
+prompt itself say "M-Ploy Platform", ask Safaricom (Lipa na M-Pesa
+support / your Till agent) to change the Till's registered/display
+name to "M-Ploy Platform" — that is a Safaricom-side change, after
+which prompts and receipts update automatically with no code change.

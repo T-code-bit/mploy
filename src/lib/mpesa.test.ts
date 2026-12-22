@@ -124,4 +124,19 @@ describe("M-Pesa CV export KES 10", () => {
     expect(cv).toContain('product: "cv_export"');
     expect(cv).toContain("Pay with M-Pesa — KES 10");
   });
+
+  it("STK prompt labels carry M-Ploy brand within Daraja limits", () => {
+    const shared = read("supabase/functions/_shared/daraja.ts");
+    for (const label of ["M-PLOY CV", "M-PLOY BASIC", "M-PLOY PREM"]) {
+      expect(label.length).toBeLessThanOrEqual(12);
+      expect(shared).toContain(`"${label}"`);
+    }
+    for (const desc of ["CV Export", "Basic 1 month", "Premium month"]) {
+      expect(desc.length).toBeLessThanOrEqual(13);
+      expect(shared).toContain(`"${desc}"`);
+    }
+    const push = read("supabase/functions/mpesa-stk-push/index.ts");
+    expect(push).toContain("MPESA_PROMPT_LABELS[tier].accountReference");
+    expect(push).toContain("MPESA_PROMPT_LABELS[tier].transactionDesc");
+  });
 });

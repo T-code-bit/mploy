@@ -17,6 +17,21 @@ export const MPESA_TIER_AMOUNTS_KES: Record<string, number> = {
   cv_export: 10,
 };
 
+// What the customer sees on the STK PIN prompt. Daraja caps
+// AccountReference at 12 chars and TransactionDesc at 13, and the
+// business name on the prompt comes from the Till's registered name
+// at Safaricom (currently "Brian Olela") — code cannot override it.
+// So the reference carries the M-Ploy brand + product instead:
+// e.g. "Pay KES 10 to BRIAN OLELA, Account M-PLOY CV".
+export const MPESA_PROMPT_LABELS: Record<
+  string,
+  { accountReference: string; transactionDesc: string }
+> = {
+  cv_export: { accountReference: "M-PLOY CV", transactionDesc: "CV Export" },
+  basic: { accountReference: "M-PLOY BASIC", transactionDesc: "Basic 1 month" },
+  premium: { accountReference: "M-PLOY PREM", transactionDesc: "Premium month" },
+};
+
 export interface DarajaConfig {
   consumerKey: string;
   consumerSecret: string;

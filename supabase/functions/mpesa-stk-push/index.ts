@@ -7,6 +7,7 @@ import {
   darajaTimestamp,
   getDarajaAccessToken,
   getDarajaConfig,
+  MPESA_PROMPT_LABELS,
   MPESA_TIER_AMOUNTS_KES,
   normalizeKenyanPhone,
 } from "../_shared/daraja.ts";
@@ -127,8 +128,11 @@ serve(async (req) => {
           PartyB: config.tillNumber,
           PhoneNumber: phone,
           CallBackURL: callbackUrl,
-          AccountReference: accountReference.slice(0, 12),
-          TransactionDesc: (tier === "cv_export" ? "M-Ploy CV export" : `M-Ploy ${tier} 1 month`).slice(0, 13),
+          // Customer-visible prompt labels (Daraja caps: reference
+          // 12 chars, desc 13). The payee name itself is the Till's
+          // Safaricom-registered name and cannot be set from code.
+          AccountReference: MPESA_PROMPT_LABELS[tier].accountReference,
+          TransactionDesc: MPESA_PROMPT_LABELS[tier].transactionDesc,
         }),
       });
       const stkJson = await stkRes.json().catch(() => ({}));

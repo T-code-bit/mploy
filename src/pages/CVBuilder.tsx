@@ -102,7 +102,7 @@ const CVBuilder = () => {
   const [mpesaOpen, setMpesaOpen] = useState(false);
   const [revampPayOpen, setRevampPayOpen] = useState(false);
   const [entitlement, setEntitlement] = useState<{ buildsRemaining: number; buildsUsed: number; buildsAllowed: number; revampsRemaining: number } | null>(null);
-  const [revampPreview, setRevampPreview] = useState(false);
+  const [revampPreview, setRevampPreview] = useState(() => { try { return localStorage.getItem("mploy-revamp-preview") === "1"; } catch { return false; } });
   const [revampBusy, setRevampBusy] = useState(false);
   const [atsTips, setAtsTips] = useState<string[]>([]);
 
@@ -138,7 +138,7 @@ const CVBuilder = () => {
       if (r.educations?.length) setEducations(r.educations.map((e: any, i: number) => ({ id: String(i + 1), gpa: "", ...e })));
       if (r.skills?.length) setSkills(r.skills);
       setAtsTips(r.atsTips || []);
-      setRevampPreview(true);
+      setRevampPreview(true); try { localStorage.setItem("mploy-revamp-preview", "1"); } catch { /* ignore */ }
       setPaymentStatus("Free preview ready — review your revamped CV. Pay KES 5 only when you download it.");
       toast.success("Revamped CV preview ready (free)");
     } catch (err: any) {
@@ -471,7 +471,7 @@ const CVBuilder = () => {
         const action = purchaseReference === "entitlement:revamp" ? "consume_revamp" : "consume_build";
         const { data, error } = await supabase.functions.invoke("cv-entitlement", { body: { action } });
         if (error || !data?.consumed) throw new Error("Download saved, but entitlement update failed — contact support before paying again.");
-        if (action === "consume_revamp") setRevampPreview(false);
+        if (action === "consume_revamp") { setRevampPreview(false); try { localStorage.removeItem("mploy-revamp-preview"); } catch { /* ignore */ } }
         await refreshEntitlement();
       } else if (purchaseReference) {
         // Keep a local recovery marker until the server records the completed export.
@@ -542,7 +542,7 @@ const CVBuilder = () => {
     if (revampPreview) {
       const ent = await refreshEntitlement();
       if ((ent?.revampsRemaining ?? 0) > 0) { await generatePDF("entitlement:revamp"); return; }
-      setRevampPayOpen(true);
+      window.location.href = "/checkout?product=cv_revamp&return=/cv-builder";
       return;
     }
     if (buildsRemaining > 0) { await generatePDF("entitlement:build"); return; }
@@ -724,7 +724,7 @@ const CVBuilder = () => {
                     <Button
                       onClick={() => {
                         if (!user) { toast.error("Please sign in to pay for and export your CV"); return; }
-                        setMpesaOpen(true);
+                        window.location.href = "/checkout?product=cv_export&return=/cv-builder";
                       }}
                       disabled={downloading}
                       className="h-12 w-full rounded-xl bg-green-600 font-bold text-white shadow-lg shadow-green-600/25 hover:bg-green-700"

@@ -52,6 +52,10 @@ interface Props {
   /** e.g. "one month · does not auto-renew" */
   note?: string;
   onSuccess?: (receipt: PaymentReceipt) => void;
+  /** Render inline (dedicated /checkout page) instead of a dialog. */
+  embedded?: boolean;
+  doneLabel?: string;
+  onDone?: () => void;
 }
 
 /**
@@ -66,6 +70,9 @@ const MpesaPaymentDialog = ({
   amountKes,
   note,
   onSuccess,
+  embedded = false,
+  doneLabel = "Done",
+  onDone,
 }: Props) => {
   const [phone, setPhone] = useState("");
   const [state, setState] = useState<State>("idle");
@@ -82,14 +89,14 @@ const MpesaPaymentDialog = ({
   useEffect(() => stopPolling, []);
 
   useEffect(() => {
-    if (open) {
+    if (open || embedded) {
       setState("idle");
       setMessage("");
       setReceipt(null);
     } else {
       stopPolling();
     }
-  }, [open]);
+  }, [open, embedded]);
 
   const busy = state === "sending" || state === "waiting";
 
@@ -195,9 +202,9 @@ const MpesaPaymentDialog = ({
     }
   };
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="overflow-hidden p-0 sm:max-w-md rounded-3xl border-0 shadow-2xl">
+  const content = (
+    <>
+
         {/* Premium hero */}
         <div className="relative bg-hero px-6 pt-7 pb-6 text-primary-foreground">
           <div
@@ -213,12 +220,17 @@ const MpesaPaymentDialog = ({
               <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-secondary">
                 Lipa na M-Pesa
               </p>
-              <DialogTitle className="font-display mt-1 text-xl font-bold">
-                {receiptProductLabel(product)}
-              </DialogTitle>
-              <DialogDescription className="mt-1 text-sm text-primary-foreground/70">
-                {note || "Secure STK Push · enter PIN on your phone"}
-              </DialogDescription>
+              {embedded ? (
+                <>
+                  <h2 className="font-display mt-1 text-xl font-bold">{receiptProductLabel(product)}</h2>
+                  <p className="mt-1 text-sm text-primary-foreground/70">{note || "Secure STK Push · enter PIN on your phone"}</p>
+                </>
+              ) : (
+                <>
+                  <DialogTitle className="font-display mt-1 text-xl font-bold">{receiptProductLabel(product)}</DialogTitle>
+                  <DialogDescription className="mt-1 text-sm text-primary-foreground/70">{note || "Secure STK Push · enter PIN on your phone"}</DialogDescription>
+                </>
+              )}
             </div>
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20">
               <Smartphone className="h-6 w-6 text-secondary" />
@@ -293,10 +305,10 @@ const MpesaPaymentDialog = ({
                 </Button>
                 <Button
                   variant="ghost"
-                  onClick={() => onOpenChange(false)}
+                  onClick={() => (onDone ? onDone() : onOpenChange(false))}
                   className="h-11 w-full rounded-xl font-semibold"
                 >
-                  Done
+                  {doneLabel}
                 </Button>
                 <p className="text-center text-xs text-muted-foreground">
                   Receipt also saved in Profile → Payment receipts.
@@ -406,6 +418,15 @@ const MpesaPaymentDialog = ({
             )}
           </AnimatePresence>
         </div>
+    </>
+  );
+  if (embedded) {
+    return <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-2xl">{content}</div>;
+  }
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="overflow-hidden p-0 sm:max-w-md rounded-3xl border-0 shadow-2xl">
+        {content}
       </DialogContent>
     </Dialog>
   );

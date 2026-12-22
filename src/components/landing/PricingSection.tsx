@@ -7,13 +7,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { useState } from "react";
-import { MPESA_TIER_AMOUNTS_KES, MpesaTier } from "@/lib/mpesa";
-import MpesaPaymentDialog from "@/components/payment/MpesaPaymentDialog";
 
 const tierOrder: SubscriptionTier[] = ["free", "basic", "premium"];
 
 const PricingSection = () => {
-  const { user, subscriptionTier, refreshSubscription } = useAuth();
+  const { user, subscriptionTier } = useAuth();
   const navigate = useNavigate();
   const [loadingTier, setLoadingTier] = useState<string | null>(null);
 
@@ -41,15 +39,13 @@ const PricingSection = () => {
   };
 
 
-  const [mpesaTier, setMpesaTier] = useState<MpesaTier | null>(null);
-
   const openMpesa = (tier: SubscriptionTier) => {
     if (!user) {
       navigate("/auth");
       return;
     }
     if (tier === "free") return;
-    setMpesaTier(tier);
+    navigate(`/checkout?product=${tier}`);
   };
 
   const getButtonLabel = (tier: SubscriptionTier) => {
@@ -182,20 +178,6 @@ const PricingSection = () => {
         </div>
       </div>
 
-      {mpesaTier && (
-        <MpesaPaymentDialog
-          open={mpesaTier !== null}
-          onOpenChange={(open) => {
-            if (!open) setMpesaTier(null);
-          }}
-          product={mpesaTier}
-          amountKes={MPESA_TIER_AMOUNTS_KES[mpesaTier]}
-          note={`${SUBSCRIPTION_TIERS[mpesaTier].name} · one month · does not auto-renew`}
-          onSuccess={async () => {
-            await refreshSubscription();
-          }}
-        />
-      )}
     </section>
   );
 };

@@ -103,8 +103,8 @@ describe("Daraja scaffold guards", () => {
   it("pricing UI offers M-Pesa alongside Paystack with honest copy", () => {
     const pricing = read("src/components/landing/PricingSection.tsx");
     expect(pricing).toContain("Pay with M-Pesa");
-    expect(pricing).toContain("does not auto-renew");
-    expect(pricing).toContain("MpesaPaymentDialog");
+    expect(pricing).toContain("/checkout?product=");
+    expect(read("src/pages/Checkout.tsx")).toContain("does not auto-renew");
     const dialog = read("src/components/payment/MpesaPaymentDialog.tsx");
     expect(dialog).toContain("mpesa-stk-push");
     expect(dialog).toContain("mpesa-stk-query");

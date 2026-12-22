@@ -16,3 +16,15 @@ describe("CV hub tabs", () => {
     expect(cv).toContain("aiError");
   });
 });
+describe("premium checkout page", () => {
+  it("dedicated /checkout with prompt name, till, receipt and return", () => {
+    const checkout = readFileSync("src/pages/Checkout.tsx", "utf8");
+    const app = readFileSync("src/App.tsx", "utf8");
+    expect(app).toContain('path="/checkout"');
+    expect(checkout).toContain("BRIAN OLELA");
+    expect(checkout).toContain("6466361");
+    expect(checkout).toContain("M-PLOY");
+    expect(checkout).toContain("Downloadable PDF receipt");
+    expect(checkout).toContain("navigate(returnTo)");
+  });
+});

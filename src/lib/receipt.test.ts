@@ -48,7 +48,8 @@ describe("payment receipts", () => {
     const cv = readFileSync("src/pages/CVBuilder.tsx", "utf8");
     const profile = readFileSync("src/pages/Profile.tsx", "utf8");
     const dialog = readFileSync("src/components/payment/MpesaPaymentDialog.tsx", "utf8");
-    expect(pricing).toContain("MpesaPaymentDialog");
+    expect(pricing).toContain("/checkout?product=");
+    expect(readFileSync("src/pages/Checkout.tsx", "utf8")).toContain("MpesaPaymentDialog");
     expect(cv).toContain("MpesaPaymentDialog");
     expect(profile).toContain("PaymentReceipts");
     expect(dialog).toContain("Download receipt (PDF)");

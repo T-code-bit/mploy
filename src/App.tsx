@@ -21,6 +21,7 @@ import { BirthdayConfetti } from "@/components/BirthdayCelebration";
 const Index = lazy(() => import("./pages/Index"));
 const Jobs = lazy(() => import("./pages/Jobs"));
 const CVBuilder = lazy(() => import("./pages/CVBuilder"));
+const Checkout = lazy(() => import("./pages/Checkout"));
 const Academy = lazy(() => import("./pages/Academy"));
 const AcademyCourse = lazy(() => import("./pages/AcademyCourse"));
 const AcademyLesson = lazy(() => import("./pages/AcademyLesson"));
@@ -150,6 +151,7 @@ const App = () => (
               <Route path="/cv-builder" element={
                 <ProtectedRoute requiredRole="job_seeker"><CVBuilder /></ProtectedRoute>
               } />
+              <Route path="/checkout" element={<Checkout />} />
               <Route path="/academy" element={<Academy />} />
               <Route path="/academy/:courseId" element={<AcademyCourse />} />
               <Route path="/academy/:courseId/:lessonId" element={<AcademyLesson />} />

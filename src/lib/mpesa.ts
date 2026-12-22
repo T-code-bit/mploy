@@ -9,8 +9,11 @@ export const MPESA_TIER_AMOUNTS_KES = {
 
 export type MpesaTier = keyof typeof MPESA_TIER_AMOUNTS_KES;
 
-/** One-off CV export unlock via M-Pesa STK Push. */
+/** One-time CV build pack: KES 10 grants up to 10 CV builds. */
 export const MPESA_CV_EXPORT_AMOUNT_KES = 10;
+export const CV_BUILD_LIMIT = 10;
+/** AI revamp of an uploaded CV: KES 5 per revamp. */
+export const MPESA_CV_REVAMP_AMOUNT_KES = 5;
 
 /**
  * Normalize a Kenyan mobile number to Daraja format: 2547XXXXXXXX or

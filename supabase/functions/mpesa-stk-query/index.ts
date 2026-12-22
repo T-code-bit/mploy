@@ -39,7 +39,7 @@ serve(async (req) => {
 
     const { data: payment } = await supabase
       .from("mpesa_payments")
-      .select("status, tier, amount_kes, mpesa_receipt, result_desc, created_at")
+      .select("status, tier, amount_kes, mpesa_receipt, result_desc, created_at, completed_at, phone, email, account_reference")
       .eq("checkout_request_id", checkoutRequestId)
       .eq("user_id", user.id)
       .maybeSingle();
@@ -51,6 +51,10 @@ serve(async (req) => {
         tier: payment.tier,
         amountKes: payment.amount_kes,
         receipt: payment.mpesa_receipt,
+        phone: payment.phone,
+        email: payment.email,
+        accountReference: payment.account_reference,
+        completedAt: payment.completed_at || payment.created_at,
         message: payment.result_desc,
       });
     }

@@ -255,7 +255,7 @@ const AppHome = () => {
           <h2 className="font-display font-bold mt-3">Build an ATS-ready CV</h2>
           <p className="text-sm leading-relaxed opacity-90 mt-1.5">
             Guided templates that applicant-tracking systems can actually read. Drafts autosave in
-            the app, so you can close it and pick up exactly where you left off. Export is KES 10 per CV.
+            the app, so you can close it and pick up exactly where you left off. One-time KES 10 unlocks up to 10 CV builds; AI revamp preview is free, KES 5 to download.
           </p>
           <Link to="/cv-builder" className="inline-flex items-center text-sm font-bold mt-4">Open CV Builder <ChevronRight className="h-4 w-4" /></Link>
         </section>

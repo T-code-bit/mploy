@@ -18,6 +18,9 @@ serve(async (req) => {
     const { data: auth, error: authError } = await supabase.auth.getUser(token)
     if (authError || !auth.user?.email) throw new Error("Not authenticated")
 
+    const body = await req.json().catch(() => ({}))
+    const product = body?.product === "cv_revamp" ? "cv_revamp" : "cv_export"
+    const amountMinor = product === "cv_revamp" ? 500 : 1000
     const secret = await getIntegrationSetting(supabase, "paystack_secret_key")
     if (!secret) throw new Error("Paystack is not configured in Admin → Integrations")
     const configuredAppUrl = await getIntegrationSetting(supabase, "app_url") || "https://go-mploy.com"
@@ -29,10 +32,10 @@ serve(async (req) => {
       headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         email: auth.user.email,
-        amount: 1000,
+        amount: amountMinor,
         currency: "KES",
         callback_url: `${appUrl.origin}/cv-builder?cv_payment=1`,
-        metadata: { user_id: auth.user.id, purpose: "cv_export" },
+        metadata: { user_id: auth.user.id, purpose: product },
       }),
     })
     const payment = await init.json()
@@ -45,7 +48,7 @@ serve(async (req) => {
       email: auth.user.email.toLowerCase(),
       reference: payment.data.reference,
       checkout_url: payment.data.authorization_url,
-      amount: 1000,
+      amount: amountMinor,
       currency: "KES",
     })
     if (purchaseError) throw purchaseError

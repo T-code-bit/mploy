@@ -17,6 +17,7 @@ import { Progress } from "@/components/ui/progress";
 import { uploadUserFile, validateImageUpload } from "@/lib/file-storage";
 import { useAvatarUrl } from "@/lib/avatar";
 import { isAppMode } from "@/lib/app-shell";
+import PaymentReceipts from "@/components/payment/PaymentReceipts";
 
 const Profile = () => {
   usePageTitle("Profile Settings");
@@ -222,6 +223,8 @@ const Profile = () => {
                 {loading ? "Saving..." : "Save Changes"}
               </Button>
             </div>
+
+            {user && <PaymentReceipts userId={user.id} />}
           </motion.div>
         </div>
       </div>

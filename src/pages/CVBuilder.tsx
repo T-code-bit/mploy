@@ -15,7 +15,9 @@ import UpgradeBanner from "@/components/UpgradeBanner";
 import PaywallOverlay from "@/components/PaywallOverlay";
 import { Progress } from "@/components/ui/progress";
 import { supabase } from "@/integrations/supabase/client";
-import { isValidKenyanPhone } from "@/lib/mpesa";
+import MpesaPaymentDialog from "@/components/payment/MpesaPaymentDialog";
+import { MPESA_CV_EXPORT_AMOUNT_KES, MPESA_CV_REVAMP_AMOUNT_KES, CV_BUILD_LIMIT } from "@/lib/mpesa";
+import { extractCvText, isSupportedCvFile } from "@/lib/cv-upload";
 
 interface Experience {
   id: string;
@@ -97,8 +99,53 @@ const CVBuilder = () => {
   const [pendingPurchaseReference, setPendingPurchaseReference] = useState<string | null>(null);
   const [pendingCheckoutUrl, setPendingCheckoutUrl] = useState<string | null>(null);
   const [needsFinalization, setNeedsFinalization] = useState(false);
-  const [mpesaPhone, setMpesaPhone] = useState("");
-  const [mpesaBusy, setMpesaBusy] = useState(false);
+  const [mpesaOpen, setMpesaOpen] = useState(false);
+  const [revampPayOpen, setRevampPayOpen] = useState(false);
+  const [entitlement, setEntitlement] = useState<{ buildsRemaining: number; buildsUsed: number; buildsAllowed: number; revampsRemaining: number } | null>(null);
+  const [revampPreview, setRevampPreview] = useState(false);
+  const [revampBusy, setRevampBusy] = useState(false);
+  const [atsTips, setAtsTips] = useState<string[]>([]);
+
+  const refreshEntitlement = useCallback(async () => {
+    if (!user) return null;
+    const { data } = await supabase.functions.invoke("cv-entitlement", { body: { action: "status" } });
+    if (data && typeof data.buildsRemaining === "number") { setEntitlement(data); return data; }
+    return null;
+  }, [user]);
+  useEffect(() => { refreshEntitlement(); }, [refreshEntitlement]);
+  const buildsRemaining = entitlement?.buildsRemaining ?? 0;
+  const canBuild = userRole === "admin" || !!verifiedPurchaseReference || buildsRemaining > 0 || revampPreview;
+
+  const handleRevampUpload = async (file: File | undefined) => {
+    if (!file) return;
+    if (!user) { toast.error("Please sign in to revamp your CV"); return; }
+    if (!isSupportedCvFile(file)) { toast.error("Upload a PDF, DOCX or TXT CV file"); return; }
+    setRevampBusy(true);
+    setPaymentStatus("Reading your CV and revamping it with AI — preview is free…");
+    try {
+      const text = await extractCvText(file);
+      const { data, error } = await supabase.functions.invoke("cv-revamp", { body: { text } });
+      if (error || !data?.revamped) throw new Error(data?.error || "AI revamp failed — try again");
+      const r = data.revamped;
+      if (r.fullName) setFullName(r.fullName);
+      if (r.email) setEmail(r.email);
+      if (r.phone) setPhone(r.phone);
+      if (r.location) setLocation(r.location);
+      if (r.linkedinUrl) setLinkedinUrl(r.linkedinUrl);
+      if (r.portfolioUrl) setPortfolioUrl(r.portfolioUrl);
+      if (r.summary) setSummary(r.summary);
+      if (r.experiences?.length) setExperiences(r.experiences.map((e: any, i: number) => ({ id: String(i + 1), achievements: "", ...e })));
+      if (r.educations?.length) setEducations(r.educations.map((e: any, i: number) => ({ id: String(i + 1), gpa: "", ...e })));
+      if (r.skills?.length) setSkills(r.skills);
+      setAtsTips(r.atsTips || []);
+      setRevampPreview(true);
+      setPaymentStatus("Free preview ready — review your revamped CV. Pay KES 5 only when you download it.");
+      toast.success("Revamped CV preview ready (free)");
+    } catch (err: any) {
+      setPaymentStatus("");
+      toast.error(err.message || "Could not revamp that CV");
+    } finally { setRevampBusy(false); }
+  };
   const [selectedTemplate, setSelectedTemplate] = useState(1);
   const [aiSuggestions, setAiSuggestions] = useState<string>("");
   const [aiLoading, setAiLoading] = useState(false);
@@ -404,7 +451,13 @@ const CVBuilder = () => {
       }
 
       doc.save(`${fullName.replace(/\s+/g, "_")}_CV.pdf`);
-      if (purchaseReference) {
+      if (purchaseReference === "entitlement:build" || purchaseReference === "entitlement:revamp") {
+        const action = purchaseReference === "entitlement:revamp" ? "consume_revamp" : "consume_build";
+        const { data, error } = await supabase.functions.invoke("cv-entitlement", { body: { action } });
+        if (error || !data?.consumed) throw new Error("Download saved, but entitlement update failed — contact support before paying again.");
+        if (action === "consume_revamp") setRevampPreview(false);
+        await refreshEntitlement();
+      } else if (purchaseReference) {
         // Keep a local recovery marker until the server records the completed export.
         // This is intentionally set only after jsPDF has successfully saved the file.
         sessionStorage.setItem(`mploy-cv-exported-${purchaseReference}`, "true");
@@ -468,8 +521,16 @@ const CVBuilder = () => {
       await generatePDF();
       return;
     }
+    if (!fullName) { toast.error("Please enter your full name"); return; }
+    // Revamped CV: preview was free, KES 5 charged at download.
+    if (revampPreview) {
+      const ent = await refreshEntitlement();
+      if ((ent?.revampsRemaining ?? 0) > 0) { await generatePDF("entitlement:revamp"); return; }
+      setRevampPayOpen(true);
+      return;
+    }
+    if (buildsRemaining > 0) { await generatePDF("entitlement:build"); return; }
     if (verifiedPurchaseReference) {
-      if (!fullName) { toast.error("Please enter your full name"); return; }
       await generatePDF(verifiedPurchaseReference);
       return;
     }
@@ -492,45 +553,6 @@ const CVBuilder = () => {
       setPaymentStatus("");
       toast.error(err.message || "Failed to start secure checkout");
       setDownloading(false);
-    }
-  };
-
-  const startMpesaCvExport = async () => {
-    if (!user) { toast.error("Please sign in to pay for and export your CV"); return; }
-    if (!isValidKenyanPhone(mpesaPhone)) { toast.error("Enter a valid Safaricom number, e.g. 0712 345 678"); return; }
-    setMpesaBusy(true);
-    setPaymentStatus("Sending M-Pesa prompt for KES 10…");
-    try {
-      const { data, error } = await supabase.functions.invoke("mpesa-stk-push", {
-        body: { product: "cv_export", phone: mpesaPhone },
-      });
-      if (error) throw error;
-      if (!data?.checkoutRequestId) throw new Error(data?.message || "M-Pesa prompt could not be sent");
-      setPaymentStatus("Check your phone and enter your M-Pesa PIN to complete payment.");
-      // Poll until Safaricom callback settles the payment (max ~2 minutes).
-      for (let i = 0; i < 24; i++) {
-        await new Promise((r) => setTimeout(r, 5000));
-        const { data: q } = await supabase.functions.invoke("mpesa-stk-query", {
-          body: { checkoutRequestId: data.checkoutRequestId },
-        });
-        if (q?.status === "success" && q?.receipt) {
-          setVerifiedPurchaseReference(q.receipt);
-          setPaymentStatus("M-Pesa payment verified — CV Builder unlocked.");
-          toast.success("Payment verified — CV Builder unlocked.");
-          return;
-        }
-        if (["failed", "cancelled", "timeout"].includes(q?.status)) {
-          setPaymentStatus("M-Pesa payment was not completed. You can try again.");
-          toast.error("M-Pesa payment was not completed");
-          return;
-        }
-      }
-      setPaymentStatus("Still waiting for M-Pesa confirmation. Refresh in a moment — do not pay again yet.");
-    } catch (err: any) {
-      setPaymentStatus("");
-      toast.error(err.message || "Failed to send M-Pesa prompt");
-    } finally {
-      setMpesaBusy(false);
     }
   };
 
@@ -669,14 +691,14 @@ const CVBuilder = () => {
             </TabsList>
 
             <TabsContent value="builder">
-              {userRole !== "admin" && !verifiedPurchaseReference ? (
+              {!canBuild ? (
                 <div className="mx-auto max-w-xl rounded-2xl border border-border bg-card p-8 text-center shadow-card">
                   <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10">
                     <Lock className="h-6 w-6 text-primary" />
                   </div>
-                  <h2 className="font-display text-xl font-semibold text-foreground">Unlock one CV build for KES 10</h2>
+                  <h2 className="font-display text-xl font-semibold text-foreground">Build up to 10 CVs for KES 10</h2>
                   <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                    A verified, one-off KES 10 payment — M-Pesa or Paystack — unlocks this builder for one CV session. Your purchase is finalized only after its PDF export succeeds.
+                    One-time KES 10 per account — M-Pesa or Paystack — unlocks up to 10 CV builds. Already paid before? Your 10 builds are already active. Or upload your existing CV below for a free AI revamp preview (KES 5 only when you download it).
                   </p>
                   <p className="mt-3 text-xs text-muted-foreground">{paymentStatus || "Start secure checkout to build your CV."}</p>
                   <Button onClick={startPaidExport} disabled={downloading} className="mt-6 gap-2 rounded-xl bg-gradient-primary text-primary-foreground">
@@ -684,14 +706,39 @@ const CVBuilder = () => {
                     {pendingPurchaseReference ? "Verify KES 10 payment" : "Pay KES 10 to start building"}
                   </Button>
                   <div className="mx-auto mt-6 max-w-sm border-t border-border pt-6">
-                    <p className="text-sm font-medium text-foreground">Pay with M-Pesa — KES 10</p>
-                    <div className="mt-3 flex gap-2">
-                      <Input placeholder="0712 345 678" inputMode="tel" className="rounded-xl h-11" value={mpesaPhone} onChange={(e) => setMpesaPhone(e.target.value)} disabled={mpesaBusy} />
-                      <Button variant="outline" onClick={startMpesaCvExport} disabled={mpesaBusy || downloading} className="h-11 shrink-0 rounded-xl">
-                        {mpesaBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Send prompt"}
-                      </Button>
-                    </div>
-                    <p className="mt-2 text-xs text-muted-foreground">We send an STK prompt to your phone; enter your PIN to unlock.</p>
+                    <Button
+                      onClick={() => {
+                        if (!user) { toast.error("Please sign in to pay for and export your CV"); return; }
+                        setMpesaOpen(true);
+                      }}
+                      disabled={downloading}
+                      className="h-12 w-full rounded-xl bg-green-600 font-bold text-white shadow-lg shadow-green-600/25 hover:bg-green-700"
+                    >
+                      Pay with M-Pesa — KES 10
+                    </Button>
+                    <p className="mt-2 text-xs text-muted-foreground">STK prompt to your phone · enter PIN · downloadable receipt included.</p>
+                  </div>
+                  <MpesaPaymentDialog
+                    open={mpesaOpen}
+                    onOpenChange={setMpesaOpen}
+                    product="cv_export"
+                    amountKes={MPESA_CV_EXPORT_AMOUNT_KES}
+                    note="Up to 10 CV builds · receipt included"
+                    onSuccess={async () => {
+                      await refreshEntitlement();
+                      setPaymentStatus("Payment verified — 10 CV builds unlocked.");
+                    }}
+                  />
+                  <div className="mx-auto mt-6 max-w-sm rounded-2xl border border-dashed border-primary/40 bg-primary/5 p-5">
+                    <p className="text-sm font-bold text-foreground">Already have a CV? AI Revamp — free preview</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Upload PDF/DOCX, AI rewrites it ATS-ready. Preview free, pay KES 5 only to download.</p>
+                    <label className="mt-3 block cursor-pointer">
+                      <span className="flex h-11 items-center justify-center rounded-xl bg-gradient-accent px-4 text-sm font-bold text-secondary-foreground">
+                        {revampBusy ? "Revamping…" : "Upload CV for free preview"}
+                      </span>
+                      <input type="file" accept=".pdf,.docx,.txt,application/pdf" className="sr-only" disabled={revampBusy}
+                        onChange={(e) => { handleRevampUpload(e.target.files?.[0]); e.target.value = ""; }} />
+                    </label>
                   </div>
                   {pendingPurchaseReference && pendingCheckoutUrl && (
                     <Button variant="outline" onClick={() => window.location.assign(pendingCheckoutUrl)} disabled={downloading} className="ml-3 mt-6 rounded-xl">
@@ -700,6 +747,21 @@ const CVBuilder = () => {
                   )}
                 </div>
               ) : (
+              <>
+              <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-primary/40 bg-primary/5 px-5 py-4">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-foreground">AI CV Revamp — free preview</p>
+                  <p className="text-xs text-muted-foreground">Upload an existing PDF/DOCX CV, preview the ATS revamp free, pay KES 5 only to download.{buildsRemaining > 0 ? ` · ${buildsRemaining} builds remaining` : ""}</p>
+                  {atsTips.length > 0 && <p className="mt-1 text-xs text-muted-foreground">ATS tips: {atsTips.join(" · ")}</p>}
+                </div>
+                <label className="cursor-pointer">
+                  <span className="flex h-11 items-center rounded-xl bg-gradient-accent px-4 text-sm font-bold text-secondary-foreground">
+                    {revampBusy ? "Revamping…" : "Upload CV"}
+                  </span>
+                  <input type="file" accept=".pdf,.docx,.txt,application/pdf" className="sr-only" disabled={revampBusy}
+                    onChange={(e) => { handleRevampUpload(e.target.files?.[0]); e.target.value = ""; }} />
+                </label>
+              </div>
               <div className="grid lg:grid-cols-2 gap-8">
                 <div className="space-y-5">
                   {/* Personal Details */}
@@ -868,6 +930,17 @@ const CVBuilder = () => {
                   </div>
                 </div>
 
+                <MpesaPaymentDialog
+                  open={revampPayOpen}
+                  onOpenChange={setRevampPayOpen}
+                  product="cv_revamp"
+                  amountKes={MPESA_CV_REVAMP_AMOUNT_KES}
+                  note="Download your revamped CV · receipt included"
+                  onSuccess={async () => {
+                    await refreshEntitlement();
+                    setPaymentStatus("Paid — tap Download to get your revamped CV.");
+                  }}
+                />
                 {/* Live Preview */}
                 <div className="lg:sticky lg:top-24 lg:self-start">
                   <div className="bg-card rounded-2xl border border-border p-8 shadow-card">
@@ -875,13 +948,17 @@ const CVBuilder = () => {
                       <h3 className="font-display font-semibold text-card-foreground">Live Preview</h3>
                       <Button size="sm" onClick={startPaidExport} disabled={downloading} className="bg-gradient-primary text-primary-foreground gap-2 rounded-xl shadow-glow hover:shadow-glow">
                         {downloading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-                        {verifiedPurchaseReference ? "Export paid CV" : userRole === "admin" ? "Download PDF" : "Pay KES 10 & Export"}
+                        {revampPreview ? "Download revamped CV — KES 5" : buildsRemaining > 0 ? `Download CV (${buildsRemaining} builds left)` : verifiedPurchaseReference ? "Export paid CV" : userRole === "admin" ? "Download PDF" : "Pay KES 10 & Export"}
                       </Button>
                     </div>
                     <div className="mb-4 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
                       {paymentStatus || (userRole === "admin"
                         ? "Admin access: export is available without checkout."
-                        : "Each CV export costs KES 10. Payment is verified securely before export.")}
+                        : revampPreview
+                          ? "Free revamp preview — pay KES 5 only to download the revamped CV."
+                          : buildsRemaining > 0
+                            ? `${buildsRemaining} of ${CV_BUILD_LIMIT} CV builds remaining on your account.`
+                            : "One-time KES 10 unlocks up to 10 CV builds.")}
                       {needsFinalization && (
                         <Button variant="link" size="sm" onClick={finalizeExport} disabled={downloading} className="ml-2 h-auto px-0 text-xs text-primary">
                           Retry finalization
@@ -988,6 +1065,7 @@ const CVBuilder = () => {
                   </div>
                 </div>
               </div>
+              </>
               )}
             </TabsContent>
 

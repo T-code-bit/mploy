@@ -15,6 +15,8 @@ export const MPESA_TIER_AMOUNTS_KES: Record<string, number> = {
   premium: 1999,
   // One-off CV export unlock (not a subscription tier).
   cv_export: 10,
+  // AI revamp of an uploaded CV (one credit).
+  cv_revamp: 5,
 };
 
 // What the customer sees on the STK PIN prompt. Daraja caps
@@ -28,6 +30,7 @@ export const MPESA_PROMPT_LABELS: Record<
   { accountReference: string; transactionDesc: string }
 > = {
   cv_export: { accountReference: "M-PLOY CV", transactionDesc: "CV Export" },
+  cv_revamp: { accountReference: "M-PLOY RVM", transactionDesc: "CV Revamp" },
   basic: { accountReference: "M-PLOY BASIC", transactionDesc: "Basic 1 month" },
   premium: { accountReference: "M-PLOY PREM", transactionDesc: "Premium month" },
 };

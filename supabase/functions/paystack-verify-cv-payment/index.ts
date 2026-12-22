@@ -15,7 +15,7 @@ serve(async (req) => {
     if (typeof reference !== "string" || !/^[A-Za-z0-9._-]{6,128}$/.test(reference)) throw new Error("Invalid payment reference")
 
     const { data: purchase, error: purchaseError } = await supabase.from("cv_export_purchases")
-      .select("id, email, status").eq("reference", reference).eq("user_id", auth.user.id).maybeSingle()
+      .select("id, email, status, amount").eq("reference", reference).eq("user_id", auth.user.id).maybeSingle()
     if (purchaseError || !purchase) throw new Error("Payment purchase was not found")
 
     const secret = await getIntegrationSetting(supabase, "paystack_secret_key")
@@ -25,16 +25,22 @@ serve(async (req) => {
     const transaction = result?.data
     const metadata = typeof transaction?.metadata === "string" ? JSON.parse(transaction.metadata) : transaction?.metadata
     const valid = response.ok && result?.status && transaction?.status === "success"
-      && transaction?.reference === reference && transaction?.amount === 1000 && transaction?.currency === "KES"
+      && transaction?.reference === reference && transaction?.amount === purchase.amount && transaction?.currency === "KES"
       && String(transaction?.customer?.email || "").toLowerCase() === purchase.email.toLowerCase()
-      && metadata?.user_id === auth.user.id && metadata?.purpose === "cv_export"
-    if (!valid) throw new Error("Paystack could not verify this KES 10 CV payment")
+      && metadata?.user_id === auth.user.id && ["cv_export", "cv_revamp"].includes(metadata?.purpose)
+    if (!valid) throw new Error("Paystack could not verify this CV payment")
 
     if (purchase.status === "pending") {
       const { error } = await supabase.from("cv_export_purchases").update({
         status: "verified", provider_paid_at: transaction.paid_at || new Date().toISOString(),
       }).eq("id", purchase.id).eq("status", "pending")
       if (error) throw error
+      // Grant entitlement once, on first verification.
+      if (metadata?.purpose === "cv_revamp") {
+        await supabase.rpc("grant_cv_revamp", { p_user_id: auth.user.id, p_count: 1 })
+      } else {
+        await supabase.rpc("grant_cv_builds", { p_user_id: auth.user.id, p_count: 10 })
+      }
     }
     return new Response(JSON.stringify({ verified: true, exported: purchase.status === "exported" }), { headers: { ...headers, "Content-Type": "application/json" } })
   } catch (error) {

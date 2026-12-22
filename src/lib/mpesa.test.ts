@@ -104,8 +104,10 @@ describe("Daraja scaffold guards", () => {
     const pricing = read("src/components/landing/PricingSection.tsx");
     expect(pricing).toContain("Pay with M-Pesa");
     expect(pricing).toContain("does not auto-renew");
-    expect(pricing).toContain("mpesa-stk-push");
-    expect(pricing).toContain("mpesa-stk-query");
+    expect(pricing).toContain("MpesaPaymentDialog");
+    const dialog = read("src/components/payment/MpesaPaymentDialog.tsx");
+    expect(dialog).toContain("mpesa-stk-push");
+    expect(dialog).toContain("mpesa-stk-query");
   });
 });
 
@@ -121,7 +123,7 @@ describe("M-Pesa CV export KES 10", () => {
     expect(migration).toContain("INSERT INTO public.cv_export_purchases");
     expect(migration.indexOf("cv_export")).toBeLessThan(migration.indexOf("paystack_subscribers"));
     const cv = read("src/pages/CVBuilder.tsx");
-    expect(cv).toContain('product: "cv_export"');
+    expect(cv).toContain('product="cv_export"');
     expect(cv).toContain("Pay with M-Pesa — KES 10");
   });
 

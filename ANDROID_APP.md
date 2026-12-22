@@ -4,11 +4,11 @@ M-Ploy ships as:
 
 1. **Android APK** (Capacitor shell around the built web app, bundled assets)
    - Package ID: `com.mploy.app`, app name **M-Ploy App**
-   - Version 1.4.1 (versionCode 10), minSdk 24 (Android 7.0+), targetSdk 35
+   - Version 1.4.2 (versionCode 11), minSdk 24 (Android 7.0+), targetSdk 35
    - Permissions: `INTERNET` + `POST_NOTIFICATIONS` (opt-in reminders). No cleartext traffic, `allowBackup=false`.
    - Download: https://www.go-mploy.com/download/mploy.apk
      (Vercel rewrite → Supabase Storage bucket `app-downloads`, file
-     `mploy-1.4.1.apk`; release metadata incl. SHA-256 in `release.json`
+     `mploy-1.4.2.apk`; release metadata incl. SHA-256 in `release.json`
      in the same bucket, shown on https://www.go-mploy.com/download)
    - App links: `https://www.go-mploy.com/...` opens in the app, verified
      via `public/.well-known/assetlinks.json`.

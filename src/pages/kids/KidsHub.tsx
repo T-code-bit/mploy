@@ -38,6 +38,7 @@ import {
   type AgeTier,
   type ModuleStatus,
 } from "@/lib/kids-learning";
+import KidsPlayground from "@/components/kids/KidsPlayground";
 import { CreateKidForm, KidAvatar, KidsError, KidsLoading, KidsSignInPrompt, ParentPinForm, Stars } from "@/components/kids/KidsBits";
 
 const STATUS_UI: Record<ModuleStatus, { label: string; classes: string }> = {
@@ -137,6 +138,7 @@ export const KidsHub = () => {
             </span>
           </div>
         )}
+        <KidsPlayground />
       </section>
 
       {pinSet === false && (

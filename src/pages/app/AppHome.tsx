@@ -15,6 +15,8 @@ import useAcademyProgress from "@/hooks/useAcademyProgress";
 import { TOTAL_LESSONS, ACADEMY_COURSES } from "@/lib/academy";
 import { SUBSCRIPTION_TIERS } from "@/lib/subscription";
 import ShareApp from "@/components/app/ShareApp";
+import MployMascot from "@/components/app/MployMascot";
+import { useEffect, useRef, useState } from "react";
 import mployLogo from "@/assets/mploy-logo.png";
 
 const greeting = () => {
@@ -51,6 +53,22 @@ const FAQS = [
   { q: "Is the Kids Learning Center safe?", a: "Yes — it is a walled garden for ages 4–18. A parent PIN (set by you, no master code) gates learner switching, the Parent Hub and exiting." },
   { q: "How does the Marketplace work?", a: "Browse books and learning materials from Kenyan sellers and send an enquiry in the app. Seller phone numbers are never shown publicly. Selling is free at launch; a future $1 USD/month seller fee is disclosed before any charge." },
 ];
+
+const AnimatedCount = ({ value }: { value: number }) => {
+  const [n, setN] = useState(0); const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setN(value); return; }
+    const el = ref.current; if (!el) return;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return; io.disconnect();
+      const t0 = performance.now();
+      const tick = (t: number) => { const k = Math.min(1, (t - t0) / 900); setN(Math.round(value * k)); if (k < 1) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    }, { threshold: 0.4 });
+    io.observe(el); return () => io.disconnect();
+  }, [value]);
+  return <span ref={ref}>{n}</span>;
+};
 
 /** App-mode home: detailed, information-packed, scrollable (Brian, 2026-12-22). */
 const AppHome = () => {
@@ -94,6 +112,7 @@ const AppHome = () => {
             <span aria-hidden="true" className="app-hero-chip app-hero-chip--2">🎓 Certificate</span>
             <span aria-hidden="true" className="app-hero-chip app-hero-chip--3">📄 ATS CV</span>
             <span aria-hidden="true" className="app-hero-chip app-hero-chip--4">🤖 AI Coach</span>
+            <MployMascot />
             <div className="relative">
               <div className="flex items-center gap-3">
                 <img src={mployLogo} alt="" width={48} height={48} className="app-hero-logo h-12 w-12 rounded-2xl bg-white object-contain p-1 shadow-md" />
@@ -111,11 +130,11 @@ const AppHome = () => {
                   <span key={w} aria-hidden="true" className="app-hero-word app-hero-word--gold" style={{ animationDelay: `${380 + i * 160}ms` }}>{w}{" "}</span>
                 ))}
               </h1>
-              <p className="app-hero-sub text-sm leading-relaxed text-teal-50 mt-3.5 max-w-[92%]">
+              <p className="app-hero-sub text-sm leading-relaxed text-teal-50 mt-3.5 max-w-[68%]">
                 Verified jobs, an ATS CV builder, the Skills Academy, Kids learning and a seller
                 marketplace — your whole employability journey in one app.
               </p>
-              <div className="app-hero-cta flex flex-wrap gap-2.5 mt-6">
+              <div className="app-hero-cta flex flex-wrap gap-2.5 mt-6 max-w-[72%]">
                 <Link to="/jobs" className="rounded-full bg-white text-teal-800 px-5 py-2.5 text-sm font-bold shadow-md active:scale-[0.97] transition-transform">Browse jobs →</Link>
                 <button type="button" onClick={() => window.dispatchEvent(new Event("mploy:open-coach"))}
                   className="rounded-full bg-teal-950/35 border border-white/50 text-white px-5 py-2.5 text-sm font-bold active:scale-[0.97] transition-transform">Ask AI Coach</button>
@@ -132,12 +151,12 @@ const AppHome = () => {
           )}
           <div className="grid grid-cols-3 gap-3 mt-5 text-center" aria-label="Platform at a glance">
             {[
-              [`${ACADEMY_COURSES.length}`, "Academy courses"],
-              [`${TOTAL_LESSONS}`, "lessons to certificate"],
-              ["4–18", "Kids age range"],
+              [ACADEMY_COURSES.length, "Academy courses"],
+              [TOTAL_LESSONS, "lessons to certificate"],
+              [null, "Kids age range"],
             ].map(([v, l]) => (
-              <div key={l} className="rounded-3xl bg-background border border-border py-4 px-2 shadow-sm">
-                <p className="font-display text-xl font-bold text-primary">{v}</p>
+              <div key={l as string} className="home-stat rounded-3xl bg-background border border-border py-4 px-2 shadow-sm">
+                <p className="font-display text-xl font-bold text-primary">{v === null ? "4–18" : <AnimatedCount value={v as number} />}</p>
                 <p className="text-[11px] text-muted-foreground leading-tight mt-1">{l}</p>
               </div>
             ))}

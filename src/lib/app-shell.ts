@@ -69,6 +69,7 @@ export const fetchAppNotifications = async (): Promise<AppNotification[]> => {
       items.push({ id: `event-${e.slug}`, kind: "event", title: e.title, body: `${new Date(e.start_at).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}${e.venue ? ` · ${e.venue}` : ""}`, href: `/events/${e.slug}`, at: e.start_at });
     }
   } catch { /* events are best-effort */ }
+  items.push({ id: "welcome-1.3.0", kind: "announcement", title: "M-Ploy App 1.3.0 is here", body: "A detailed, information-packed home screen — jobs, Academy progress, certificate goal, plans, book, FAQs and more, all in one scroll.", href: "/", at: "2026-12-22T07:41:00+03:00" });
   items.push({ id: "welcome-1.2.2", kind: "announcement", title: "M-Ploy App 1.2.2 is here", body: "Roomier app home and top bar — welcome screen spacing fixed, plus Academy certificate for Premium graduates.", href: "/app/more", at: "2026-12-22T00:00:00+03:00" });
   return items;
 };

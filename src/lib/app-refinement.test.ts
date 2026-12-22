@@ -8,11 +8,16 @@ describe("app/website separation + social icons", () => {
     expect(app).toContain('websiteTo="/"><AppMore />');
     expect(app).toContain('isAppMode() ? "/app/settings" : "/profile"');
   });
-  it("app home does not duplicate More details", () => {
+  it("app home is detailed and scrollable (v1.3.0)", () => {
     const home = read("../pages/app/AppHome.tsx");
-    expect(home).not.toContain("ContactDevelopers");
-    expect(home).not.toContain('label: "Dashboard"');
-    expect(home).not.toContain('label: "Events"');
+    for (const s of ["ContactDevelopers", "Your Academy certificate journey", "Plans that grow with you",
+      "The Agile Jobseeker", "Quick answers", "Share app", "Latest verified jobs", "Upcoming events"])
+      expect(home).toContain(s);
+    expect(home).toContain(".limit(5)");
+    const more = read("../pages/app/AppMore.tsx");
+    expect(more).not.toContain("ContactDevelopers");
+    expect(more).not.toContain("bg-gradient-to-br");
+    expect(more).toContain("navigation / settings / profile links only");
   });
   it("social icons are normal size, verified partner accounts only", () => {
     const s = read("../components/SocialLinks.tsx");

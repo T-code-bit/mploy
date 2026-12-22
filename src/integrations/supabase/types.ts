@@ -780,6 +780,8 @@ export type Database = {
           store_name: string
           updated_at: string
           user_id: string
+          whatsapp_order_enabled: boolean
+          whatsapp_order_number: string | null
         }
         ComputedFields: never
         Insert: {
@@ -794,6 +796,8 @@ export type Database = {
           launch_plan?: string
           public_phone: string
           status?: string
+          whatsapp_order_enabled?: boolean
+          whatsapp_order_number?: string | null
           store_name: string
           updated_at?: string
           user_id: string
@@ -813,6 +817,8 @@ export type Database = {
           store_name?: string
           updated_at?: string
           user_id?: string
+          whatsapp_order_enabled?: boolean
+          whatsapp_order_number?: string | null
         }
         Relationships: []
       }
@@ -872,11 +878,11 @@ export type Database = {
           id: string | null
           is_kids_safe: boolean | null
           price_kes: number | null
-          requested_kids_safe: boolean | null
           seller_bio: string | null
           seller_city: string | null
           seller_id: string | null
-          seller_phone: string | null
+          seller_delivery_coverage: string | null
+          seller_whatsapp_number: string | null
           stock: number | null
           store_name: string | null
           title: string | null

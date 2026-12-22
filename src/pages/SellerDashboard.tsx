@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Inbox, Loader2, Pencil, Plus, ShieldCheck, Store, Trash2, Upload } from "lucide-react";
+import { Inbox, Loader2, MessageCircle, Pencil, Plus, ShieldCheck, Store, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -51,6 +51,7 @@ import {
   approvalStatus,
   formatKes,
   formatLabel,
+  normalizeWhatsAppNumber,
   validateCoverFile,
   validateListingInput,
   type MarketplaceEnquiry,
@@ -210,6 +211,26 @@ const SellerDashboard = () => {
     onError: () => toast.error("Couldn't update that enquiry. Please try again."),
   });
 
+  const [waEnabled, setWaEnabled] = useState<boolean | null>(null);
+  const [waNumber, setWaNumber] = useState<string | null>(null);
+  const saveWhatsApp = useMutation({
+    mutationFn: async () => {
+      const enabled = waEnabled ?? seller!.whatsapp_order_enabled;
+      const number = normalizeWhatsAppNumber(waNumber ?? seller!.whatsapp_order_number ?? "");
+      if (enabled && !number) throw new Error("Enter a valid WhatsApp number, e.g. 0712 345 678.");
+      const { error } = await supabase
+        .from("seller_accounts")
+        .update({ whatsapp_order_enabled: enabled, whatsapp_order_number: number })
+        .eq("id", seller!.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("WhatsApp ordering settings saved.");
+      qc.invalidateQueries({ queryKey: ["my-seller-account", user?.id] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   const openNew = () => {
     setEditing(null);
     setForm(emptyForm);
@@ -270,6 +291,13 @@ const SellerDashboard = () => {
           <h1 className="font-display text-4xl font-bold tracking-tight text-foreground">
             Seller dashboard
           </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            New here? Read the{" "}
+            <Link to="/sell" className="text-primary underline">
+              bookseller guide
+            </Link>{" "}
+            for step-by-step help.
+          </p>
 
           {authLoading || (user && sellerLoading) ? (
             <Card className="mt-8 flex items-center gap-3 p-6 text-muted-foreground">
@@ -320,6 +348,51 @@ const SellerDashboard = () => {
                   if you think this is a mistake.
                 </Card>
               )}
+
+              {/* WhatsApp ordering opt-in */}
+              <Card className="mt-8 p-5">
+                <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-foreground">
+                  <MessageCircle className="h-5 w-5 text-[#25D366]" /> WhatsApp ordering
+                </h2>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Let buyers order straight to your WhatsApp. This is off by
+                  default — your contact number stays private unless you turn
+                  it on.
+                </p>
+                <div className="mt-4 flex items-center justify-between gap-4">
+                  <Label htmlFor="wa-order-enabled">Show “Order on WhatsApp” on my listings</Label>
+                  <Switch
+                    id="wa-order-enabled"
+                    checked={waEnabled ?? seller.whatsapp_order_enabled}
+                    onCheckedChange={setWaEnabled}
+                  />
+                </div>
+                {(waEnabled ?? seller.whatsapp_order_enabled) && (
+                  <div className="mt-4 space-y-2">
+                    <Label htmlFor="wa-order-number">WhatsApp number</Label>
+                    <Input
+                      id="wa-order-number"
+                      inputMode="tel"
+                      placeholder="0712 345 678"
+                      value={waNumber ?? seller.whatsapp_order_number ?? ""}
+                      onChange={(e) => setWaNumber(e.target.value)}
+                    />
+                    <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                      Warning: this number becomes <strong>public</strong> on
+                      your listings — anyone can see it and message you.
+                      Turn this off any time to hide it again.
+                    </p>
+                  </div>
+                )}
+                <Button
+                  className="mt-4 rounded-xl"
+                  onClick={() => saveWhatsApp.mutate()}
+                  disabled={saveWhatsApp.isPending}
+                >
+                  {saveWhatsApp.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Save WhatsApp settings
+                </Button>
+              </Card>
 
               {/* Listings */}
               <div className="mt-10 flex items-center justify-between gap-4">

@@ -58,6 +58,7 @@ const Footer = () => {
                 { label: "Academy", href: "/academy" },
                 { label: "Kids Hub", href: "/kids" },
                 { label: "Marketplace", href: "/shop" },
+                { label: "Sell on M-Ploy", href: "/sell" },
                 { label: "Events", href: "/events" },
                 { label: "Jobs by County", href: "/counties" },
                 { label: "AI Mock Interview", href: "/mock-interview" },

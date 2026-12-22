@@ -8,7 +8,9 @@
  * - `price_kes` is whole Kenyan shillings (not minor units).
  * - A listing is only ever shown as kid-safe when an admin has set
  *   `is_kids_safe`; `requested_kids_safe` is the seller's unverified request.
- * - Seller phone numbers are private and never appear in catalog data.
+ * - Seller phone numbers are private and never appear in catalog data,
+ *   except a WhatsApp order number the seller explicitly opted in to
+ *   publish (whatsapp_order_enabled, default off).
  */
 
 export type AgeTier = "easy" | "medium" | "hard" | "all";
@@ -58,6 +60,8 @@ export interface CatalogProduct {
   seller_city: string;
   seller_bio: string;
   seller_delivery_coverage?: string;
+  /** Only present when the seller opted in to public WhatsApp ordering. */
+  seller_whatsapp_number?: string | null;
   created_at?: string;
 }
 
@@ -75,6 +79,9 @@ export interface SellerAccount {
   future_fee_usd: number;
   fee_disclosure_accepted_at: string;
   is_active: boolean;
+  /** Opt-in: publish whatsapp_order_number for WhatsApp ordering. Default off. */
+  whatsapp_order_enabled: boolean;
+  whatsapp_order_number: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -261,4 +268,31 @@ export const validateListingInput = (input: ListingInput): string | null => {
     return "Cover image URL must start with https://";
   }
   return null;
+};
+
+/**
+ * Normalises a WhatsApp number to digits-only international form for wa.me,
+ * or returns null when it cannot be a valid number. Kenyan local numbers
+ * (07… / 01…, 10 digits) are converted to 254… form.
+ */
+export const normalizeWhatsAppNumber = (
+  raw: string | null | undefined,
+): string | null => {
+  const digits = (raw ?? "").replace(/\D/g, "");
+  const intl =
+    digits.length === 10 && digits.startsWith("0") ? `254${digits.slice(1)}` : digits;
+  return /^[0-9]{9,15}$/.test(intl) ? intl : null;
+};
+
+/**
+ * wa.me order link for a catalog product, or null when the seller has not
+ * opted in to public WhatsApp ordering (no number in catalog data).
+ */
+export const whatsappOrderUrl = (
+  product: Pick<CatalogProduct, "title" | "price_kes" | "seller_whatsapp_number">,
+): string | null => {
+  const number = normalizeWhatsAppNumber(product.seller_whatsapp_number);
+  if (!number) return null;
+  const message = `Hello, I'd like to order "${product.title}" (${formatKes(product.price_kes)}) from M-Ploy. Is it available?`;
+  return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
 };

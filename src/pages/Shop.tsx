@@ -31,11 +31,11 @@ import {
   type ProductFormat,
 } from "@/lib/marketplace";
 
-// Columns present in both the legacy and the phone-free catalog view, so
-// the shop keeps working before/after the marketplace migration is applied.
-// Seller phone numbers are never selected.
+// Catalog view columns. The only phone ever selected is
+// seller_whatsapp_number, which the view returns solely for sellers who
+// explicitly opted in to public WhatsApp ordering (default off).
 const CATALOG_COLUMNS =
-  "id,seller_id,title,author,description,price_kes,age_tier,format,cover_url,stock,is_kids_safe,store_name,seller_city,seller_bio";
+  "id,seller_id,title,author,description,price_kes,age_tier,format,cover_url,stock,is_kids_safe,store_name,seller_city,seller_bio,seller_delivery_coverage,seller_whatsapp_number";
 
 const Shop = () => {
   usePageTitle("Marketplace — Kids' Books");
@@ -109,6 +109,9 @@ const Shop = () => {
                 <Link to="/seller/dashboard">
                   <Store className="mr-2 h-4 w-4" /> Seller dashboard
                 </Link>
+              </Button>
+              <Button asChild variant="outline" className="rounded-xl">
+                <Link to="/sell">Seller guide</Link>
               </Button>
               <Button asChild variant="outline" className="rounded-xl">
                 <Link to="/seller/register">

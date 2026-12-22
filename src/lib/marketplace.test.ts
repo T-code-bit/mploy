@@ -4,12 +4,14 @@ import {
   approvalStatus,
   filterCatalogProducts,
   formatKes,
+  normalizeWhatsAppNumber,
   showsKidSafeBadge,
   stockLabel,
   stockStatus,
   validateCoverFile,
   validateEnquiryMessage,
   validateListingInput,
+  whatsappOrderUrl,
   type CatalogProduct,
 } from "./marketplace";
 
@@ -132,5 +134,35 @@ describe("validation helpers", () => {
     expect(validateListingInput({ ...ok, priceKes: 0 })).toMatch(/Price/);
     expect(validateListingInput({ ...ok, coverUrl: "http://example.com/x.png" })).toMatch(/https/);
     expect(validateListingInput({ ...ok, ageTier: "toddler" })).toMatch(/age bracket/);
+  });
+});
+
+describe("WhatsApp ordering opt-in", () => {
+  it("normalises Kenyan and international numbers", () => {
+    expect(normalizeWhatsAppNumber("0717 627 632")).toBe("254717627632");
+    expect(normalizeWhatsAppNumber("+254 717 627632")).toBe("254717627632");
+    expect(normalizeWhatsAppNumber("123")).toBeNull();
+    expect(normalizeWhatsAppNumber(null)).toBeNull();
+    expect(normalizeWhatsAppNumber("")).toBeNull();
+  });
+
+  it("returns no link when the seller has not opted in (no number)", () => {
+    const base = { title: "The Agile Jobseeker", price_kes: 1000 };
+    expect(whatsappOrderUrl({ ...base, seller_whatsapp_number: null })).toBeNull();
+    expect(whatsappOrderUrl({ ...base, seller_whatsapp_number: undefined })).toBeNull();
+    expect(whatsappOrderUrl({ ...base, seller_whatsapp_number: "bad" })).toBeNull();
+  });
+
+  it("builds a wa.me link naming the book and price when opted in", () => {
+    const url = whatsappOrderUrl({
+      title: "The Agile Jobseeker",
+      price_kes: 1000,
+      seller_whatsapp_number: "254717627632",
+    });
+    expect(url).toContain("https://wa.me/254717627632?text=");
+    const text = decodeURIComponent(url!.split("text=")[1]);
+    expect(text).toContain("The Agile Jobseeker");
+    expect(text).toContain("KES 1,000");
+    expect(text).toContain("M-Ploy");
   });
 });

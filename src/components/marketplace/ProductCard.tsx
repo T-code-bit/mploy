@@ -1,5 +1,6 @@
 import { BookOpen, MapPin, ShieldCheck, Store } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import WhatsAppOrderButton from "@/components/marketplace/WhatsAppOrderButton";
 import { Card } from "@/components/ui/card";
 import {
   ageTierLabel,
@@ -110,6 +111,7 @@ const ProductCard = ({
         </span>
         <StockBadge stock={product.stock} />
       </div>
+      <WhatsAppOrderButton product={product} className="mt-1 w-full" />
     </div>
   </Card>
 );

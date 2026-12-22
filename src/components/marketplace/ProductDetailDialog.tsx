@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import EnquiryForm from "@/components/marketplace/EnquiryForm";
+import WhatsAppOrderButton from "@/components/marketplace/WhatsAppOrderButton";
 import { KidSafeBadge, ProductCover, StockBadge } from "@/components/marketplace/ProductCard";
 import {
   ageTierLabel,
@@ -75,6 +76,8 @@ const ProductDetailDialog = ({
               marketplace; payment, delivery and refunds are arranged with the seller.
             </p>
           </div>
+
+          <WhatsAppOrderButton product={product} className="w-full py-3 text-base" />
 
           <EnquiryForm product={product} />
         </>

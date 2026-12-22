@@ -131,3 +131,54 @@ export function darajaJson(body: unknown, status = 200): Response {
     headers: { ...darajaCorsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
+
+export interface DarajaStkQueryResult {
+  /** Terminal ResultCode from Safaricom, or null while still processing. */
+  resultCode: number | null;
+  resultDesc: string;
+  /** True when Daraja says the transaction is still being processed. */
+  processing: boolean;
+}
+
+/**
+ * Ask Safaricom (authenticated with our consumer key/secret + passkey
+ * password) for the true state of an STK push. This is the only
+ * trustworthy confirmation a payment happened: the mpesa-callback
+ * endpoint itself is unauthenticated (Safaricom sends no JWT), and the
+ * payer knows their own CheckoutRequestID, amount and phone, so a
+ * callback payload alone can be forged by the payer. Throws on
+ * transport/auth failure so callers can fail closed.
+ */
+export async function queryDarajaStkStatus(
+  config: DarajaConfig,
+  checkoutRequestId: string,
+): Promise<DarajaStkQueryResult> {
+  const token = await getDarajaAccessToken(config);
+  const timestamp = darajaTimestamp();
+  const res = await fetch(`${config.baseUrl}/mpesa/stkpushquery/v1/query`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      BusinessShortCode: config.shortcode,
+      Password: darajaPassword(config, timestamp),
+      Timestamp: timestamp,
+      CheckoutRequestID: checkoutRequestId,
+    }),
+  });
+  const json = await res.json().catch(() => ({}));
+  const resultDesc = String(json.ResultDesc || json.errorMessage || "");
+  // Daraja returns HTTP 500 + errorCode 500.001.1001 while the customer
+  // has not yet entered their PIN ("The transaction is being processed").
+  const processing =
+    String(json.errorCode || "") === "500.001.1001" ||
+    /being processed/i.test(resultDesc);
+  if (processing) return { resultCode: null, resultDesc, processing: true };
+  const resultCode =
+    json.ResultCode === undefined || json.ResultCode === null || json.ResultCode === ""
+      ? null
+      : Number(json.ResultCode);
+  if (!res.ok || resultCode === null || !Number.isFinite(resultCode)) {
+    throw new Error(`Daraja STK query failed (${res.status})`);
+  }
+  return { resultCode, resultDesc, processing: false };
+}

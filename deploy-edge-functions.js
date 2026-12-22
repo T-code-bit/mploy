@@ -42,6 +42,9 @@ const NO_VERIFY_JWT = new Set([
   "paystack-webhook",
   "verify-recaptcha",
   "newsletter-unsubscribe",
+  // Safaricom cannot send a Supabase JWT; mpesa-callback verifies the
+  // payment with Daraja's STK query before mutating anything.
+  "mpesa-callback",
 ]);
 
 const functionNames = readdirSync(functionsDirectory, { withFileTypes: true })

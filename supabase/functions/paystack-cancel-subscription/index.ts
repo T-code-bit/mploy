@@ -6,6 +6,12 @@ const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
+const respond = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+const unauthorized = () => respond({ error: "Not authenticated" }, 401);
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -16,14 +22,14 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
       { auth: { persistSession: false } }
     );
-    const paystackKey = await getIntegrationSetting(supabase, "paystack_secret_key");
-    if (!paystackKey) throw new Error("Paystack is not configured in Admin → Integrations");
-
     const authHeader = req.headers.get("Authorization");
-    if (!authHeader) throw new Error("No authorization header");
+    if (!authHeader) return unauthorized();
     const token = authHeader.replace("Bearer ", "");
     const { data: userData, error: userErr } = await supabase.auth.getUser(token);
-    if (userErr || !userData.user) throw new Error("Not authenticated");
+    if (userErr || !userData.user) return unauthorized();
+
+    const paystackKey = await getIntegrationSetting(supabase, "paystack_secret_key");
+    if (!paystackKey) throw new Error("Paystack is not configured in Admin → Integrations");
 
     const { data: row } = await supabase
       .from("paystack_subscribers")

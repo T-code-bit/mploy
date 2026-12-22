@@ -6,6 +6,10 @@ const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 }
+const unauthorized = () =>
+  new Response(JSON.stringify({ error: "Not authenticated" }), {
+    status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+  })
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders })
@@ -14,9 +18,9 @@ serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     })
     const token = req.headers.get("Authorization")?.replace("Bearer ", "")
-    if (!token) throw new Error("Not authenticated")
+    if (!token) return unauthorized()
     const { data: auth, error: authError } = await supabase.auth.getUser(token)
-    if (authError || !auth.user?.email) throw new Error("Not authenticated")
+    if (authError || !auth.user?.email) return unauthorized()
 
     const body = await req.json().catch(() => ({}))
     const product = body?.product === "cv_revamp" ? "cv_revamp" : "cv_export"

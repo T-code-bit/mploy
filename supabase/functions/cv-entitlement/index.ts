@@ -54,6 +54,10 @@ serve(async (req) => {
       return json({ consumed: true, buildsRemaining: remaining });
     }
 
+    if (action !== "status") {
+      return json({ error: "Unknown action" }, 400);
+    }
+
     const { data } = await supabase
       .from("cv_entitlements")
       .select("builds_allowed, builds_used, revamps_allowed, revamps_used")

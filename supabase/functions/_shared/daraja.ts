@@ -21,6 +21,7 @@ export interface DarajaConfig {
   passkey: string;
   shortcode: string;
   tillNumber: string;
+  sandbox: boolean;
   baseUrl: string;
   callbackUrl: string | null;
 }
@@ -41,6 +42,7 @@ export function getDarajaConfig(): DarajaConfig | null {
     passkey,
     shortcode,
     tillNumber,
+    sandbox,
     baseUrl: sandbox ? "https://sandbox.safaricom.co.ke" : "https://api.safaricom.co.ke",
     callbackUrl: Deno.env.get("DARAJA_CALLBACK_URL") || null,
   };

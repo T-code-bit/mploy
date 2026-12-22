@@ -111,8 +111,13 @@ serve(async (req) => {
           BusinessShortCode: config.shortcode,
           Password: darajaPassword(config, timestamp),
           Timestamp: timestamp,
-          // Till / Buy Goods. PartyB is the Till number the money lands in.
-          TransactionType: "CustomerBuyGoodsOnline",
+          // Production Till / Buy Goods; PartyB is the Till number the
+          // money lands in. The Daraja sandbox test shortcode (174379) is
+          // a PayBill and rejects CustomerBuyGoodsOnline, so sandbox uses
+          // CustomerPayBillOnline.
+          TransactionType: config.sandbox
+            ? "CustomerPayBillOnline"
+            : "CustomerBuyGoodsOnline",
           Amount: amount,
           PartyA: phone,
           PartyB: config.tillNumber,

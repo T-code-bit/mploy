@@ -53,6 +53,8 @@ describe("Daraja scaffold guards", () => {
     const push = read("supabase/functions/mpesa-stk-push/index.ts");
     expect(push).toContain("pending_setup");
     expect(push).toContain("CustomerBuyGoodsOnline");
+    // Sandbox test shortcode is a PayBill and rejects BuyGoods.
+    expect(push).toContain("CustomerPayBillOnline");
     expect(push).toContain("mpesa-callback");
     expect(read("supabase/functions/mpesa-stk-query/index.ts")).toContain("mpesa_payments");
   });

@@ -13,9 +13,10 @@ export interface Hats {
 }
 
 export const hatsFrom = (roles: readonly string[], hasSellerAccount: boolean): Hats => ({
-  // Every non-admin account can use job-seeker areas; the job_seeker row is
-  // backfilled by migration and created at signup.
-  jobSeeker: roles.includes("job_seeker") || roles.includes("employer") || hasSellerAccount,
+  // Job-seeker hat exists only when its user_roles row exists (created at
+  // signup, or self-activated later from Profile). Seller/employer hats do
+  // not imply it, so a seller-only account can add it themselves.
+  jobSeeker: roles.includes("job_seeker"),
   employer: roles.includes("employer"),
   seller: hasSellerAccount,
   admin: roles.includes("admin"),
@@ -50,4 +51,4 @@ export const isExistingEmailSignup = (
 };
 
 export const EXISTING_EMAIL_GUIDANCE =
-  "This email already has an M-Ploy account — one login works for every role. Sign in with the same email, then add the extra hat from your Profile (Become an Employer / Sell on M-Ploy). No second account needed.";
+  "This email already has an M-Ploy account — one login works for every role. Sign in with the same email, then add the extra hat from your Profile (Become a Job Seeker / Become an Employer / Sell on M-Ploy). No second account needed.";

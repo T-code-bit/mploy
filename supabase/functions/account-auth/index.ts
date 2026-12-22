@@ -55,11 +55,11 @@ serve(async (req) => {
     const fullName = cleanText(body.fullName) || email.split("@")[0] || "M-Ploy User";
     const role = safeRole(body.role);
 
-    if (action !== "activate_employer" && (!email || !password)) return json({ error: "Email and password are required" }, 400);
-    if (action !== "activate_employer" && (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || isReservedEmail(email))) {
+    if (!action.startsWith("activate_") && (!email || !password)) return json({ error: "Email and password are required" }, 400);
+    if (!action.startsWith("activate_") && (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || isReservedEmail(email))) {
       return json({ error: "Please use a real email address you can access — example/test addresses cannot receive confirmation mail." }, 400);
     }
-    if (action !== "activate_employer" && password.length < 6) return json({ error: "Password must be at least 6 characters" }, 400);
+    if (!action.startsWith("activate_") && password.length < 6) return json({ error: "Password must be at least 6 characters" }, 400);
 
     const url = Deno.env.get("SUPABASE_URL") ?? "";
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -70,7 +70,7 @@ serve(async (req) => {
 
     // Multi-hat: adding a hat inserts a user_roles row; it never replaces
     // existing hats and never overwrites an existing profile.
-    const syncAccount = async (userId: string, nextRole: AppRole, name: string, avatar?: string | null) => {
+    const syncAccount = async (userId: string, nextRole: AppRole, name: string, avatar?: string | null, hatsToAdd: AppRole[] = ["job_seeker", nextRole]) => {
       const { data: existing } = await admin.from("profiles").select("user_id").eq("user_id", userId).maybeSingle();
       if (!existing) {
         const { error: profileError } = await admin.from("profiles").insert(
@@ -78,7 +78,7 @@ serve(async (req) => {
         );
         if (profileError) throw profileError;
       }
-      for (const hat of ["job_seeker", nextRole] as AppRole[]) {
+      for (const hat of hatsToAdd) {
         const { error: roleError } = await admin.from("user_roles").upsert(
           { user_id: userId, role: hat },
           { onConflict: "user_id,role" }
@@ -92,13 +92,16 @@ serve(async (req) => {
       return (data ?? []).map((row: { role: string }) => row.role);
     };
 
-    const resolveRole = async (authUser: { id: string; user_metadata?: Record<string, unknown> }): Promise<"admin" | AppRole> => {
+    const resolveRole = async (authUser: { id: string; user_metadata?: Record<string, unknown> }): Promise<"admin" | "seller" | AppRole> => {
       const { data } = await admin.from("user_roles").select("role").eq("user_id", authUser.id);
       const roles = (data ?? []).map((row: { role: string }) => row.role);
       if (roles.includes("admin")) return "admin";
       if (roles.includes("employer")) return "employer";
-      // Never trust user_metadata.role: it is user-editable via the Auth API.
-      // Employer is granted only via the access code above or by an admin.
+      if (roles.includes("job_seeker")) return "job_seeker";
+      // Seller-only account: job-seeker hat not yet self-activated. Signing
+      // in must NOT recreate it; Profile -> Become a Job Seeker adds it.
+      const { data: seller } = await admin.from("seller_accounts").select("id").eq("user_id", authUser.id).maybeSingle();
+      if (seller) return "seller";
       return "job_seeker";
     };
 
@@ -110,6 +113,18 @@ serve(async (req) => {
       return { data };
     };
 
+    if (action === "activate_job_seeker") {
+      // Signed-in user self-activates the free job-seeker hat on the SAME
+      // account/email (e.g. a seller adding job seeking). No code needed.
+      const authHeader = req.headers.get("Authorization") ?? "";
+      const { data: caller, error: callerError } = await admin.auth.getUser(authHeader.replace(/^Bearer\s+/i, ""));
+      if (callerError || !caller.user) return json({ error: "Sign in first, then activate the job seeker role on this account." }, 401);
+      await syncAccount(caller.user.id, "job_seeker",
+        caller.user.user_metadata?.full_name || caller.user.email?.split("@")[0] || "M-Ploy User",
+        caller.user.user_metadata?.avatar_url || null, ["job_seeker"]);
+      return json({ ok: true, role: "job_seeker", roles: await rolesOf(caller.user.id) });
+    }
+
     if (action === "activate_employer") {
       // Signed-in user adds the employer hat to the SAME account/email.
       const authHeader = req.headers.get("Authorization") ?? "";
@@ -120,7 +135,7 @@ serve(async (req) => {
       if (check !== "ok") return json({ error: "Invalid employer access code" }, 403);
       await syncAccount(caller.user.id, "employer",
         caller.user.user_metadata?.full_name || caller.user.email?.split("@")[0] || "M-Ploy User",
-        caller.user.user_metadata?.avatar_url || null);
+        caller.user.user_metadata?.avatar_url || null, ["employer"]);
       return json({ ok: true, role: "employer", roles: await rolesOf(caller.user.id) });
     }
 
@@ -188,11 +203,15 @@ serve(async (req) => {
       const resolvedRole = await resolveRole(user);
       const nextRole = resolvedRole !== "admin" && role === "employer" ? "employer" : resolvedRole;
       if (nextRole !== "admin") {
+        // Login never grants hats by itself: employer hat only when the
+        // access code was verified above; job-seeker hat only via signup
+        // or Profile self-activation. Profile row is still ensured.
         await syncAccount(
           user.id,
-          nextRole,
+          nextRole === "seller" ? "job_seeker" : nextRole,
           user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split("@")[0] || "M-Ploy User",
-          user.user_metadata?.avatar_url || user.user_metadata?.picture || null
+          user.user_metadata?.avatar_url || user.user_metadata?.picture || null,
+          role === "employer" ? ["employer"] : []
         );
       }
       return json({

@@ -22,6 +22,22 @@ export const HatsCard = () => {
   const [busy, setBusy] = useState(false);
   const mine = switchableHats(hats);
 
+  const activateJobSeeker = async () => {
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("account-auth", {
+        body: { action: "activate_job_seeker" },
+      });
+      if (error || data?.error) throw new Error(data?.error || error?.message || "Activation failed");
+      toast.success("Job Seeker role added to this same account. Welcome!");
+      await refreshProfile();
+      setActiveHat("job_seeker");
+      navigate("/dashboard");
+    } catch (e: any) {
+      toast.error(e?.message || "Activation failed");
+    } finally { setBusy(false); }
+  };
+
   const activateEmployer = async () => {
     if (!code.trim()) { toast.error("Enter the M-Ploy employer access code"); return; }
     setBusy(true);
@@ -61,6 +77,20 @@ export const HatsCard = () => {
           );
         })}
       </div>
+      {!hats.jobSeeker && !hats.admin && (
+        <div className="space-y-2 border-t border-border pt-4">
+          <Label className="flex items-center gap-1.5">
+            <GraduationCap className="h-3.5 w-3.5" /> Become a Job Seeker
+          </Label>
+          <p className="text-xs text-muted-foreground">
+            Add the job-seeker role to this same account — free, no code needed.
+            Your seller storefront and listings stay exactly as they are.
+          </p>
+          <Button type="button" className="rounded-xl h-11 gap-2" disabled={busy} onClick={activateJobSeeker}>
+            <GraduationCap className="h-4 w-4" /> {busy ? "Activating..." : "Become a Job Seeker"}
+          </Button>
+        </div>
+      )}
       {!hats.employer && !hats.admin && (
         <div className="space-y-2 border-t border-border pt-4">
           <Label htmlFor="activate-employer-code" className="flex items-center gap-1.5">

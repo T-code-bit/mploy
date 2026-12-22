@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode, useCallback 
 import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { SubscriptionTier } from "@/lib/subscription";
-import { hatsFrom, type Hat, type Hats } from "@/lib/hats";
+import { hatsFrom, switchableHats, type Hat, type Hats } from "@/lib/hats";
 
 type UserRole = "job_seeker" | "employer" | "admin";
 
@@ -142,28 +142,35 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
       const [{ data, error }, { data: roleRows }, { data: sellerRow }] = result;
       const resolvedRoles = (roleRows ?? []).map((r: { role: unknown }) => r.role).filter(isUserRole);
-      const effectiveRoles: UserRole[] = resolvedRoles.length ? resolvedRoles : ["job_seeker"];
+      // No role rows + a seller account = seller-only (job-seeker hat not
+      // yet self-activated). Only a brand-new account with neither falls
+      // back to job_seeker while its signup trigger row lands.
+      const effectiveRoles: UserRole[] = resolvedRoles.length || sellerRow ? resolvedRoles : ["job_seeker"];
       const resolvedHats = hatsFrom(effectiveRoles, Boolean(sellerRow));
       setRoles(effectiveRoles);
       setHats(resolvedHats);
+      const switchable = switchableHats(resolvedHats);
+      if (switchable.length && !switchable.includes(activeHat)) setActiveHat(switchable[0]);
       // Primary role for legacy consumers: admin wins; otherwise the hat
       // the user last switched to (employer/job_seeker), never seller/admin
       // by accident.
-      const resolvedRole: UserRole = resolvedHats.admin
+      const resolvedRole: UserRole | null = resolvedHats.admin
         ? "admin"
         : activeHat === "employer" && resolvedHats.employer
           ? "employer"
           : effectiveRoles.includes("employer") && !effectiveRoles.includes("job_seeker")
             ? "employer"
-            : "job_seeker";
+            : effectiveRoles.includes("job_seeker")
+              ? "job_seeker"
+              : null; // seller-only: no primary role until a hat is added
       setUserRole(resolvedRole);
 
       if (data) {
         // profile.role is display data only; always overwrite it with the
         // authoritative user_roles value so consumers cannot be misled.
-        setProfile({ ...(data as Profile), role: resolvedRole });
+        setProfile({ ...(data as Profile), role: resolvedRole ?? (data as Profile).role });
       } else {
-        setProfile({ ...fallback, role: resolvedRole });
+        setProfile({ ...fallback, role: resolvedRole ?? fallback.role });
         if (!error) {
           supabase
             .from("profiles")

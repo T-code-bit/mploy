@@ -44,7 +44,7 @@ interface ProtectedRouteProps {
 }
 
 const ProtectedRoute = ({ children, requiredRole }: ProtectedRouteProps) => {
-  const { user, userRole, roles, loading } = useAuth();
+  const { user, userRole, roles, hats, loading } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -63,11 +63,16 @@ const ProtectedRoute = ({ children, requiredRole }: ProtectedRouteProps) => {
   // AuthContext resolves a role (defaulting to job_seeker) with a timeout, so
   // a null role here is treated as least-privileged rather than spinning
   // forever. It can never satisfy employer/admin guards.
+  // Seller-only accounts hold no user_roles row yet: they may open
+  // role-free routes (Profile, Seller Dashboard) but not job-seeker areas
+  // until they self-activate that hat from Profile.
+  const sellerOnly = hats.seller && !roles.length;
   const effectiveRole: UserRole = userRole ?? "job_seeker";
-  const effectiveRoles: UserRole[] = roles.length ? roles : [effectiveRole];
+  const effectiveRoles: UserRole[] = roles.length ? roles : sellerOnly ? [] : [effectiveRole];
 
+  if (sellerOnly && !requiredRole) return <>{children}</>;
   if (!canAccessRoles(effectiveRoles, requiredRole)) {
-    return <Navigate to={homeForRole(effectiveRole)} replace />;
+    return <Navigate to={sellerOnly ? "/profile" : homeForRole(effectiveRole)} replace />;
   }
 
   return <>{children}</>;

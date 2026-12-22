@@ -8,8 +8,11 @@ describe("multi-role hats", () => {
     expect(hats).toEqual({ jobSeeker: true, employer: true, seller: true, admin: false });
     expect(switchableHats(hats)).toEqual(["job_seeker", "employer", "seller"]);
   });
-  it("seller-only overlay still gets jobseeker hat (Cavin case)", () => {
-    expect(hatsFrom(["job_seeker"], true).seller).toBe(true);
+  it("seller-only account has no jobseeker hat until self-activated (Cavin case)", () => {
+    const hats = hatsFrom([], true);
+    expect(hats).toEqual({ jobSeeker: false, employer: false, seller: true, admin: false });
+    expect(switchableHats(hats)).toEqual(["seller"]);
+    expect(hatsFrom(["job_seeker"], true).jobSeeker).toBe(true);
   });
   it("admin is never implied by other hats", () => {
     expect(hatsFrom(["job_seeker", "employer"], true).admin).toBe(false);

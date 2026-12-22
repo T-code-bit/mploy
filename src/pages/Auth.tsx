@@ -31,7 +31,7 @@ const Auth = () => {
   });
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, userRole, loading: authLoading } = useAuth();
+  const { user, userRole, hats, loading: authLoading } = useAuth();
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<"login" | "signup">("login");
   const [loginEmail, setLoginEmail] = useState("");
@@ -56,6 +56,7 @@ const Auth = () => {
   const routeForRole = (role?: string | null) => {
     if (role === "admin") return "/admin";
     if (role === "employer") return "/employer";
+    if (role === "seller") return "/profile";
     return "/dashboard";
   };
 
@@ -130,6 +131,14 @@ const Auth = () => {
 
   // Once the session and the authoritative role (user_roles) are known,
   // send the user where they were headed, or to their role home.
+  useEffect(() => {
+    if (!authLoading && user && !userRole && hats.seller) {
+      sessionStorage.removeItem(RETURN_TO_KEY);
+      navigate(returnTo ?? "/profile", { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading, navigate, user, userRole, hats.seller]);
+
   useEffect(() => {
     if (!authLoading && user && userRole) {
       sessionStorage.removeItem(RETURN_TO_KEY);

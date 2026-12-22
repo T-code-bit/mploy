@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FileCheck, Download, Sparkles, AlertTriangle, CheckCircle2, Layout, Plus, Trash2, Loader2, Lock, Brain, BarChart3, Globe, Award, Languages, BookOpen, Link2 } from "lucide-react";
+import { FileCheck, Download, Sparkles, AlertTriangle, CheckCircle2, Layout, Plus, Trash2, Loader2, Lock, Brain, BarChart3, Globe, Award, Languages, BookOpen, Link2, Upload, FolderOpen, Wand2, ReceiptText } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import jsPDF from "jspdf";
@@ -148,6 +148,7 @@ const CVBuilder = () => {
   };
   const [selectedTemplate, setSelectedTemplate] = useState(1);
   const [aiSuggestions, setAiSuggestions] = useState<string>("");
+  const [aiError, setAiError] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
 
   const addSkill = (input: string) => {
@@ -295,19 +296,34 @@ const CVBuilder = () => {
   }, [fullName, email, phone, location, linkedinUrl, portfolioUrl, summary, experiences, educations, skills, selectedTemplate, certifications, languages, references, hobbies]);
 
   const getAiSuggestions = async () => {
-    if (!tierLimits.atsScore) {
-      toast.error("AI suggestions require a Premium plan");
+    if (userRole !== "admin" && !tierLimits.atsScore) {
+      toast.error("AI Review requires a Premium plan");
+      return;
+    }
+    if (!fullName.trim() && !summary.trim() && experiences.every((e) => !e.title.trim())) {
+      toast.error("Add your name, summary or experience in the Build tab first, then run AI Review.");
       return;
     }
     setAiLoading(true);
     setAiSuggestions("");
+    setAiError("");
     try {
       const cvData = { fullName, email, summary, experiences: experiences.filter(e => e.title), educations: educations.filter(e => e.degree), skills };
       const { data, error } = await supabase.functions.invoke("ai-cv-review", { body: { cvData } });
-      if (error) throw error;
-      setAiSuggestions(data?.suggestions || "No suggestions available.");
+      if (error) {
+        // FunctionsHttpError hides the server message; read it from context.
+        let message = "AI review failed — please try again in a minute.";
+        try {
+          const body = await (error as { context?: Response }).context?.json();
+          if (body?.error) message = body.error;
+        } catch { /* keep default */ }
+        throw new Error(message);
+      }
+      if (!data?.suggestions) throw new Error(data?.error || "AI review returned no suggestions — try again.");
+      setAiSuggestions(data.suggestions);
       toast.success("AI analysis complete!");
     } catch (err: any) {
+      setAiError(err.message || "Failed to get AI suggestions");
       toast.error(err.message || "Failed to get AI suggestions");
     } finally {
       setAiLoading(false);
@@ -674,7 +690,7 @@ const CVBuilder = () => {
               <span className="text-xs font-semibold text-primary uppercase tracking-wider">ATS Optimized</span>
             </div>
             <h1 className="font-display text-3xl sm:text-4xl font-bold text-foreground tracking-tight mb-2">ATS Architect</h1>
-            <p className="text-muted-foreground text-lg">Build, optimize, and score your CV for maximum ATS compatibility.</p>
+            <p className="text-muted-foreground text-lg">Build a new CV, revamp an existing one, get an AI review, and manage your CVs — all in one place.</p>
           </motion.div>
 
           {subscriptionTier === "free" && (
@@ -682,12 +698,11 @@ const CVBuilder = () => {
           )}
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-8" ref={tabsRef}>
-            <TabsList className="bg-muted/60 rounded-xl p-1 h-auto">
-              <TabsTrigger value="builder" className="rounded-lg data-[state=active]:shadow-sm">CV Builder</TabsTrigger>
-              <TabsTrigger value="score" className="rounded-lg data-[state=active]:shadow-sm">
-                <BarChart3 className="h-3.5 w-3.5 mr-1.5" /> ATS Analysis
-              </TabsTrigger>
-              <TabsTrigger value="templates" className="rounded-lg data-[state=active]:shadow-sm">Templates</TabsTrigger>
+            <TabsList className="grid w-full grid-cols-2 gap-1 rounded-2xl bg-muted/60 p-1.5 h-auto sm:grid-cols-4">
+              <TabsTrigger value="builder" className="rounded-xl py-2.5 font-semibold data-[state=active]:shadow-sm"><FileCheck className="h-4 w-4 mr-1.5" /> Build</TabsTrigger>
+              <TabsTrigger value="revamp" className="rounded-xl py-2.5 font-semibold data-[state=active]:shadow-sm"><Wand2 className="h-4 w-4 mr-1.5" /> Revamp</TabsTrigger>
+              <TabsTrigger value="score" className="rounded-xl py-2.5 font-semibold data-[state=active]:shadow-sm"><Brain className="h-4 w-4 mr-1.5" /> AI Review</TabsTrigger>
+              <TabsTrigger value="mycvs" className="rounded-xl py-2.5 font-semibold data-[state=active]:shadow-sm"><FolderOpen className="h-4 w-4 mr-1.5" /> My CVs</TabsTrigger>
             </TabsList>
 
             <TabsContent value="builder">
@@ -698,7 +713,7 @@ const CVBuilder = () => {
                   </div>
                   <h2 className="font-display text-xl font-semibold text-foreground">Build up to 10 CVs for KES 10</h2>
                   <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                    One-time KES 10 per account — M-Pesa or Paystack — unlocks up to 10 CV builds. Already paid before? Your 10 builds are already active. Or upload your existing CV below for a free AI revamp preview (KES 5 only when you download it).
+                    One-time KES 10 per account — M-Pesa or Paystack — unlocks up to 10 CV builds. Already paid before? Your 10 builds are already active. Or use the Revamp tab to upload an existing CV for a free AI preview (KES 5 only when you download it).
                   </p>
                   <p className="mt-3 text-xs text-muted-foreground">{paymentStatus || "Start secure checkout to build your CV."}</p>
                   <Button onClick={startPaidExport} disabled={downloading} className="mt-6 gap-2 rounded-xl bg-gradient-primary text-primary-foreground">
@@ -729,17 +744,7 @@ const CVBuilder = () => {
                       setPaymentStatus("Payment verified — 10 CV builds unlocked.");
                     }}
                   />
-                  <div className="mx-auto mt-6 max-w-sm rounded-2xl border border-dashed border-primary/40 bg-primary/5 p-5">
-                    <p className="text-sm font-bold text-foreground">Already have a CV? AI Revamp — free preview</p>
-                    <p className="mt-1 text-xs text-muted-foreground">Upload PDF/DOCX, AI rewrites it ATS-ready. Preview free, pay KES 5 only to download.</p>
-                    <label className="mt-3 block cursor-pointer">
-                      <span className="flex h-11 items-center justify-center rounded-xl bg-gradient-accent px-4 text-sm font-bold text-secondary-foreground">
-                        {revampBusy ? "Revamping…" : "Upload CV for free preview"}
-                      </span>
-                      <input type="file" accept=".pdf,.docx,.txt,application/pdf" className="sr-only" disabled={revampBusy}
-                        onChange={(e) => { handleRevampUpload(e.target.files?.[0]); e.target.value = ""; }} />
-                    </label>
-                  </div>
+                  <Button variant="outline" onClick={() => setActiveTab("revamp")} className="mt-6 rounded-xl gap-2"><Wand2 className="h-4 w-4" /> Already have a CV? Revamp it free</Button>
                   {pendingPurchaseReference && pendingCheckoutUrl && (
                     <Button variant="outline" onClick={() => window.location.assign(pendingCheckoutUrl)} disabled={downloading} className="ml-3 mt-6 rounded-xl">
                       Return to Paystack checkout
@@ -748,20 +753,6 @@ const CVBuilder = () => {
                 </div>
               ) : (
               <>
-              <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-primary/40 bg-primary/5 px-5 py-4">
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold text-foreground">AI CV Revamp — free preview</p>
-                  <p className="text-xs text-muted-foreground">Upload an existing PDF/DOCX CV, preview the ATS revamp free, pay KES 5 only to download.{buildsRemaining > 0 ? ` · ${buildsRemaining} builds remaining` : ""}</p>
-                  {atsTips.length > 0 && <p className="mt-1 text-xs text-muted-foreground">ATS tips: {atsTips.join(" · ")}</p>}
-                </div>
-                <label className="cursor-pointer">
-                  <span className="flex h-11 items-center rounded-xl bg-gradient-accent px-4 text-sm font-bold text-secondary-foreground">
-                    {revampBusy ? "Revamping…" : "Upload CV"}
-                  </span>
-                  <input type="file" accept=".pdf,.docx,.txt,application/pdf" className="sr-only" disabled={revampBusy}
-                    onChange={(e) => { handleRevampUpload(e.target.files?.[0]); e.target.value = ""; }} />
-                </label>
-              </div>
               <div className="grid lg:grid-cols-2 gap-8">
                 <div className="space-y-5">
                   {/* Personal Details */}
@@ -1069,6 +1060,47 @@ const CVBuilder = () => {
               )}
             </TabsContent>
 
+            <TabsContent value="revamp">
+              <div className="mx-auto max-w-3xl space-y-6">
+                <div className="overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-primary/10 via-card to-secondary/10 p-8 text-center shadow-card">
+                  <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-accent shadow-lg">
+                    <Wand2 className="h-7 w-7 text-secondary-foreground" />
+                  </div>
+                  <h2 className="font-display text-2xl font-bold text-foreground">AI CV Revamp</h2>
+                  <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+                    Upload your existing CV (PDF, DOCX or TXT). AI rewrites it to ATS standard —
+                    <span className="font-semibold text-foreground"> preview is free</span>, pay
+                    <span className="font-semibold text-foreground"> KES 5 only when you download</span> the revamped CV.
+                  </p>
+                  <label className="mx-auto mt-6 block max-w-sm cursor-pointer">
+                    <span className="flex h-12 items-center justify-center gap-2 rounded-xl bg-gradient-accent px-4 text-sm font-bold text-secondary-foreground shadow-lg transition hover:opacity-95">
+                      {revampBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                      {revampBusy ? "Revamping your CV…" : "Upload CV for free preview"}
+                    </span>
+                    <input type="file" accept=".pdf,.docx,.txt,application/pdf" className="sr-only" disabled={revampBusy}
+                      onChange={(e) => { handleRevampUpload(e.target.files?.[0]); e.target.value = ""; }} />
+                  </label>
+                  <div className="mt-6 grid grid-cols-3 gap-3 text-center text-xs text-muted-foreground">
+                    <div className="rounded-xl bg-background/70 px-2 py-3"><span className="block text-base font-bold text-foreground">1</span>Upload CV</div>
+                    <div className="rounded-xl bg-background/70 px-2 py-3"><span className="block text-base font-bold text-foreground">2</span>Free AI preview</div>
+                    <div className="rounded-xl bg-background/70 px-2 py-3"><span className="block text-base font-bold text-foreground">3</span>KES 5 to download</div>
+                  </div>
+                  {atsTips.length > 0 && (
+                    <div className="mt-5 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-left text-xs text-muted-foreground">
+                      <span className="font-bold text-foreground">ATS tips from your revamp:</span> {atsTips.join(" · ")}
+                    </div>
+                  )}
+                  {revampPreview && (
+                    <div className="mt-5 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-foreground">
+                      <CheckCircle2 className="mr-1.5 inline h-4 w-4 text-success" />
+                      Your revamped CV preview is ready in the Build tab.
+                      <Button size="sm" onClick={() => setActiveTab("builder")} className="ml-3 rounded-lg bg-gradient-primary text-primary-foreground">View &amp; download — KES 5</Button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </TabsContent>
+
             <TabsContent value="score">
               <div className="max-w-3xl mx-auto space-y-6">
                 {/* Overall Score */}
@@ -1136,19 +1168,43 @@ const CVBuilder = () => {
                         {aiLoading ? "Analyzing..." : "Get AI Review"}
                       </Button>
                     </div>
-                    {aiSuggestions ? (
+                    {aiError && !aiSuggestions ? (
+                      <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+                        {aiError} <button type="button" onClick={getAiSuggestions} className="font-bold underline">Try again</button>
+                      </div>
+                    ) : aiSuggestions ? (
                       <div className="prose prose-sm max-w-none text-muted-foreground">
                         <div className="whitespace-pre-wrap text-sm leading-relaxed">{aiSuggestions}</div>
                       </div>
                     ) : (
-                      <p className="text-sm text-muted-foreground">Click "Get AI Review" to receive personalized suggestions for improving your CV's ATS compatibility and content quality.</p>
+                      <p className="text-sm text-muted-foreground">Fill in your CV in the Build tab, then click "Get AI Review" to receive personalized suggestions for improving your CV's ATS compatibility and content quality.</p>
                     )}
                   </div>
                 </PaywallOverlay>
               </div>
             </TabsContent>
 
-            <TabsContent value="templates">
+            <TabsContent value="mycvs">
+              <div className="mb-6 grid gap-4 sm:grid-cols-3">
+                <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Current draft</p>
+                  <p className="mt-1 font-display text-lg font-bold text-foreground">{fullName || "Untitled CV"}</p>
+                  <p className="text-xs text-muted-foreground">{revampPreview ? "Revamped CV preview ready" : "Auto-saved on this device"}</p>
+                  <Button size="sm" variant="outline" onClick={() => setActiveTab("builder")} className="mt-3 rounded-lg">Open in Build</Button>
+                </div>
+                <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">CV builds</p>
+                  <p className="mt-1 font-display text-lg font-bold text-foreground">{userRole === "admin" ? "Unlimited (admin)" : `${buildsRemaining} of ${CV_BUILD_LIMIT} left`}</p>
+                  <p className="text-xs text-muted-foreground">One-time KES 10 unlocks up to 10 builds</p>
+                </div>
+                <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Receipts</p>
+                  <p className="mt-1 font-display text-lg font-bold text-foreground">Payment receipts</p>
+                  <p className="text-xs text-muted-foreground">Download receipts for CV &amp; subscription payments</p>
+                  <Button size="sm" variant="outline" onClick={() => { window.location.href = "/profile"; }} className="mt-3 rounded-lg gap-1.5"><ReceiptText className="h-3.5 w-3.5" /> View receipts</Button>
+                </div>
+              </div>
+              <h3 className="mb-4 font-display text-lg font-bold text-foreground">Templates</h3>
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {templates.map((tmpl, i) => {
                   const isLocked = tierOrder[tmpl.tier] > tierOrder[subscriptionTier];

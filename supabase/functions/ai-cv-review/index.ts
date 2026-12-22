@@ -78,13 +78,6 @@ serve(async (req) => {
       });
     }
     const apiKey = await getIntegrationSetting(admin, "gemini_api_key");
-    if (!apiKey) {
-      console.error("ai-cv-review: Gemini API key is not configured");
-      return new Response(JSON.stringify({ error: "Server Currently Busy" }), {
-        status: 503,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
 
     let cvData: Record<string, any>;
     try {
@@ -113,65 +106,80 @@ Education: ${educations.map((e: any) => `${safeText(e?.degree, 300)} from ${safe
 Skills: ${skills.map((skill: unknown) => safeText(skill, 100)).filter(Boolean).join(", ") || "None"}
     `.trim().slice(0, 60_000);
 
-    const configuredModel = await getIntegrationSetting(admin, "gemini_model");
-    const model = configuredModel && /^[a-zA-Z0-9._:-]{1,100}$/.test(configuredModel)
-      ? configuredModel
-      : DEFAULT_GEMINI_MODEL;
-    const callGemini = (candidateModel: string) => fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent`,
-      {
-      method: "POST",
-      headers: {
-        "x-goog-api-key": apiKey,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: `You are an expert CV reviewer and ATS optimization specialist. Analyze CVs and provide actionable, specific suggestions to improve ATS compatibility and content quality. Be concise but thorough. Format your response as numbered suggestions. Focus on:
+    const systemPrompt = `You are an expert CV reviewer and ATS optimization specialist. Analyze CVs and provide actionable, specific suggestions to improve ATS compatibility and content quality. Be concise but thorough. Format your response as numbered suggestions. Focus on:
 1. Keyword optimization for ATS systems
 2. Content improvements (action verbs, quantifiable achievements)
 3. Section-specific feedback
 4. Missing elements that hurt ATS scores
-5. Rewording suggestions for weak sections` }],
-        },
-        contents: [{
-          role: "user",
-          parts: [{ text: `Please analyze this CV and provide specific improvement suggestions:\n\n${cvSummary}` }],
-        }],
-        generationConfig: { maxOutputTokens: 1200, temperature: 0.35 },
-      }),
-      },
-    );
-    let activeModel = model;
-    let response = await callGemini(activeModel);
-    for (const fallbackModel of GEMINI_MODEL_FALLBACKS) {
-      if (response.status !== 400 && response.status !== 404) break;
-      if (fallbackModel === activeModel) continue;
-      const detail = await response.text().catch(() => "");
-      console.warn("Gemini CV review model unavailable:", activeModel, response.status, detail.slice(0, 300));
-      activeModel = fallbackModel;
-      response = await callGemini(activeModel);
-    }
-
-    if (!response.ok) {
-      if (response.status === 429) {
-        return new Response(JSON.stringify({ error: "Server Currently Busy" }), {
-          status: 503,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
+5. Rewording suggestions for weak sections`;
+    const userPrompt = `Please analyze this CV and provide specific improvement suggestions:\n\n${cvSummary}`;
+    const withTimeout = async (url: string, init: RequestInit, ms: number) => {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), ms);
+      try { return await fetch(url, { ...init, signal: ctrl.signal }); }
+      finally { clearTimeout(t); }
+    };
+    let suggestions = "";
+    let provider = "";
+    // 1) Gemini (configured model, then fallbacks on any failure — the
+    // old code only fell back on 400/404, so a 429/503 quota blip made
+    // AI Review look broken with no second chance).
+    if (apiKey) {
+      const configuredModel = await getIntegrationSetting(admin, "gemini_model");
+      const model = configuredModel && /^[a-zA-Z0-9._:-]{1,100}$/.test(configuredModel)
+        ? configuredModel : DEFAULT_GEMINI_MODEL;
+      for (const candidate of [model, ...GEMINI_MODEL_FALLBACKS.filter((m) => m !== model)]) {
+        try {
+          const response = await withTimeout(
+            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidate)}:generateContent`,
+            { method: "POST", headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+                generationConfig: { maxOutputTokens: 1200, temperature: 0.35 },
+              }) }, 15_000);
+          if (!response.ok) { console.warn("ai-cv-review Gemini unavailable:", candidate, response.status); continue; }
+          const data = await response.json();
+          suggestions = data.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("").trim() || "";
+          if (suggestions) { provider = "gemini"; break; }
+        } catch (e) { console.warn("ai-cv-review Gemini error:", candidate, String(e).slice(0, 200)); }
       }
-      const text = await response.text();
-      console.error("Gemini CV review error:", response.status, text.slice(0, 500));
-      throw new Error("AI analysis failed");
     }
-
-    const data = await response.json();
-    const suggestions = data.candidates?.[0]?.content?.parts
-      ?.map((part: { text?: string }) => part.text || "")
-      .join("")
-      .trim() || "No suggestions available.";
-
-    return new Response(JSON.stringify({ suggestions }), {
+    // 2) OpenRouter free models, 3) Groq — same fallback chain as Career Coach.
+    const tryOpenAiCompatible = async (name: string, url: string, keySetting: string, envKey: string, body: Record<string, unknown>) => {
+      const key = (await getIntegrationSetting(admin, keySetting)) || Deno.env.get(envKey) || null;
+      if (!key) return "";
+      try {
+        const response = await withTimeout(url, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "HTTP-Referer": "https://www.go-mploy.com", "X-Title": "M-Ploy" },
+          body: JSON.stringify({ ...body, messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userPrompt }], max_tokens: 1200, temperature: 0.35 }),
+        }, 20_000);
+        if (!response.ok) { console.warn(`ai-cv-review ${name} unavailable:`, response.status); return ""; }
+        const data = await response.json();
+        if (data.error) { console.warn(`ai-cv-review ${name} embedded error`); return ""; }
+        const text = data.choices?.[0]?.message?.content;
+        return typeof text === "string" ? text.trim() : "";
+      } catch (e) { console.warn(`ai-cv-review ${name} error:`, String(e).slice(0, 200)); return ""; }
+    };
+    if (!suggestions) {
+      suggestions = await tryOpenAiCompatible("OpenRouter", "https://openrouter.ai/api/v1/chat/completions",
+        "openrouter_api_key", "OPENROUTER_API_KEY",
+        { models: ["google/gemma-4-26b-a4b-it:free", "google/gemma-4-31b-it:free", "openrouter/free"], reasoning: { effort: "low", exclude: true } });
+      if (suggestions) provider = "openrouter";
+    }
+    if (!suggestions) {
+      const groqModel = (await getIntegrationSetting(admin, "groq_model")) || "openai/gpt-oss-120b";
+      suggestions = await tryOpenAiCompatible("Groq", "https://api.groq.com/openai/v1/chat/completions",
+        "groq_api_key", "GROQ_API_KEY", { model: groqModel });
+      if (suggestions) provider = "groq";
+    }
+    if (!suggestions) {
+      return new Response(JSON.stringify({ error: "AI review is busy right now — please try again in a minute.", code: "ai_busy" }), {
+        status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    return new Response(JSON.stringify({ suggestions, provider }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {

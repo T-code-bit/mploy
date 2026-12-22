@@ -1,15 +1,17 @@
 import { Link } from "react-router-dom";
 import {
   FileText, LayoutDashboard, CalendarDays, ShoppingBag, Baby, User, Settings,
-  Bell, Download, Info, ChevronRight, Bot, Briefcase, GraduationCap, Phone,
+  Bell, Download, Info, ChevronRight, Bot, Briefcase, GraduationCap,
 } from "lucide-react";
 import usePageTitle from "@/hooks/usePageTitle";
 import { APP_VERSION } from "@/lib/app-download";
+import ContactDevelopers from "@/components/app/ContactDevelopers";
 
 /**
- * More = navigation / settings / profile links only.
- * Information sections (jobs, Academy progress, pricing, book, FAQs,
- * contact details) live on the detailed app Home screen — not duplicated here.
+ * More = navigation / settings / profile links, plus the Contact the
+ * developers card (Brian, 2026-12-22: contact card remains on More).
+ * Information sections (jobs, Academy progress, pricing, book, FAQs)
+ * live on the detailed app Home screen — not duplicated here.
  */
 const GROUPS: { title: string; items: { href: string; label: string; icon: typeof User }[] }[] = [
   {
@@ -39,7 +41,6 @@ const GROUPS: { title: string; items: { href: string; label: string; icon: typeo
       { href: "/app/settings", label: "Settings", icon: Settings },
       { href: "/download", label: "Get the App", icon: Download },
       { href: "/about", label: "About M-Ploy", icon: Info },
-      { href: "/", label: "Contact the developers (on Home)", icon: Phone },
     ],
   },
 ];
@@ -73,6 +74,7 @@ const AppMore = () => {
             </div>
           </section>
         ))}
+        <ContactDevelopers />
         <p className="text-center text-xs text-muted-foreground">M-Ploy App v{APP_VERSION}</p>
       </div>
     </main>

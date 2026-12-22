@@ -4,11 +4,11 @@ M-Ploy ships as:
 
 1. **Android APK** (Capacitor shell around the built web app, bundled assets)
    - Package ID: `com.mploy.app`, app name **M-Ploy App**
-   - Version 1.4.0 (versionCode 9), minSdk 24 (Android 7.0+), targetSdk 35
+   - Version 1.4.1 (versionCode 10), minSdk 24 (Android 7.0+), targetSdk 35
    - Permissions: `INTERNET` + `POST_NOTIFICATIONS` (opt-in reminders). No cleartext traffic, `allowBackup=false`.
    - Download: https://www.go-mploy.com/download/mploy.apk
      (Vercel rewrite → Supabase Storage bucket `app-downloads`, file
-     `mploy-1.4.0.apk`; release metadata incl. SHA-256 in `release.json`
+     `mploy-1.4.1.apk`; release metadata incl. SHA-256 in `release.json`
      in the same bucket, shown on https://www.go-mploy.com/download)
    - App links: `https://www.go-mploy.com/...` opens in the app, verified
      via `public/.well-known/assetlinks.json`.
@@ -115,3 +115,7 @@ Share app via native share sheet / copy link / WhatsApp / QR code (Home, Downloa
 ## v1.4.0
 
 Biometric app lock: WebAuthn platform authenticator (fingerprint/face) where supported + salted-hash app PIN fallback, locks on open and after 1 min background; Kids PIN separate. Authenticator-app TOTP 2FA via Supabase MFA in Settings (server-side). Manifest declares USE_BIOMETRIC/USE_FINGERPRINT for native builds. Honest limit: biometric lock is device-level, not server 2FA; WebView biometric exposure varies by device — PIN always works.
+
+## v1.4.1
+
+Animated introductive app-home hero ("Stop Searching. Start Getting Hired." word reveal + gold gradient sweep, reduced-motion safe, mobile-light); detailed scroll sections remain below it. Contact the developers card moved from Home to the More tab (navigation + contact exception); no duplicate on Home.

@@ -14,8 +14,8 @@ import { Progress } from "@/components/ui/progress";
 import useAcademyProgress from "@/hooks/useAcademyProgress";
 import { TOTAL_LESSONS, ACADEMY_COURSES } from "@/lib/academy";
 import { SUBSCRIPTION_TIERS } from "@/lib/subscription";
-import ContactDevelopers from "@/components/app/ContactDevelopers";
 import ShareApp from "@/components/app/ShareApp";
+import mployLogo from "@/assets/mploy-logo.png";
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -85,12 +85,43 @@ const AppHome = () => {
     <main className="min-h-screen bg-muted/40 pb-10">
       <div className="max-w-2xl mx-auto px-5 pt-7 pb-2 space-y-8">
         <header>
-          <p className="text-sm text-muted-foreground">{greeting()}{firstName ? `, ${firstName}` : ""} 👋</p>
-          <h1 className="font-display text-[28px] leading-tight font-bold text-foreground mt-1.5">What are we building today?</h1>
-          <p className="text-sm text-muted-foreground leading-relaxed mt-2">
-            Verified jobs, an ATS CV builder, the Skills Academy, Kids learning and a seller
-            marketplace — your whole employability journey in one app, built in Nairobi.
-          </p>
+          {/* Animated introductive hero (Brian, 2026-12-22): word reveal +
+              gradient sweep, transform/opacity only, reduced-motion safe. */}
+          <section aria-label="Welcome to M-Ploy" className="app-hero mt-4 rounded-[28px] text-white px-6 pt-7 pb-8 shadow-lg shadow-teal-900/20 overflow-hidden relative">
+            <span aria-hidden="true" className="app-hero-orb app-hero-orb--a" />
+            <span aria-hidden="true" className="app-hero-orb app-hero-orb--b" />
+            <span aria-hidden="true" className="app-hero-chip app-hero-chip--1">✓ Verified Jobs</span>
+            <span aria-hidden="true" className="app-hero-chip app-hero-chip--2">🎓 Certificate</span>
+            <span aria-hidden="true" className="app-hero-chip app-hero-chip--3">📄 ATS CV</span>
+            <span aria-hidden="true" className="app-hero-chip app-hero-chip--4">🤖 AI Coach</span>
+            <div className="relative">
+              <div className="flex items-center gap-3">
+                <img src={mployLogo} alt="" width={48} height={48} className="app-hero-logo h-12 w-12 rounded-2xl bg-white object-contain p-1 shadow-md" />
+                <div>
+                  <p className="app-hero-eyebrow text-[11px] font-bold uppercase tracking-[0.18em] text-teal-100">Welcome to M-Ploy</p>
+                  <p className="text-xs text-teal-50/90 mt-0.5">{greeting()}{firstName ? `, ${firstName}` : ""} · Nairobi, Kenya{isFestiveSeason() ? " 🎄" : ""}</p>
+                </div>
+              </div>
+              <h1 className="font-display text-[36px] leading-[1.08] font-extrabold mt-5" aria-label="Stop Searching. Start Getting Hired.">
+                {["Stop", "Searching."].map((w, i) => (
+                  <span key={w} aria-hidden="true" className="app-hero-word" style={{ animationDelay: `${i * 160}ms` }}>{w}{" "}</span>
+                ))}
+                <br aria-hidden="true" />
+                {["Start", "Getting", "Hired."].map((w, i) => (
+                  <span key={w} aria-hidden="true" className="app-hero-word app-hero-word--gold" style={{ animationDelay: `${380 + i * 160}ms` }}>{w}{" "}</span>
+                ))}
+              </h1>
+              <p className="app-hero-sub text-sm leading-relaxed text-teal-50 mt-3.5 max-w-[92%]">
+                Verified jobs, an ATS CV builder, the Skills Academy, Kids learning and a seller
+                marketplace — your whole employability journey in one app.
+              </p>
+              <div className="app-hero-cta flex flex-wrap gap-2.5 mt-6">
+                <Link to="/jobs" className="rounded-full bg-white text-teal-800 px-5 py-2.5 text-sm font-bold shadow-md active:scale-[0.97] transition-transform">Browse jobs →</Link>
+                <button type="button" onClick={() => window.dispatchEvent(new Event("mploy:open-coach"))}
+                  className="rounded-full bg-teal-950/35 border border-white/50 text-white px-5 py-2.5 text-sm font-bold active:scale-[0.97] transition-transform">Ask AI Coach</button>
+              </div>
+            </div>
+          </section>
           {isFestiveSeason() && (
             <p className="text-[13px] leading-snug text-primary font-medium mt-2.5 flex items-start gap-1.5"><Sparkles className="h-4 w-4" /> Merry Christmas &amp; Happy New Year from M-Ploy 🎄</p>
           )}
@@ -290,8 +321,6 @@ const AppHome = () => {
             </details>
           ))}
         </section>
-
-        <ContactDevelopers />
 
         <section className="rounded-3xl bg-background border border-border p-5 shadow-sm text-center" aria-label="Share M-Ploy">
           <h2 className="font-display font-bold text-foreground">Know someone job-hunting?</h2>

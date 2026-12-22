@@ -186,7 +186,14 @@ const Footer = () => {
 
         {/* Bottom bar */}
         <div className="border-t border-border mt-6 pt-6 flex flex-col sm:flex-row justify-between items-center gap-4">
-          <p className="text-xs text-muted-foreground">© {new Date().getFullYear()} M-Ploy. All rights reserved. Made by <a href="https://tribaltechnexus.co.ke" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-medium">Tribal Tech Nexus</a></p>
+          <div className="flex flex-col items-center gap-3 sm:flex-row">
+            <p className="text-xs text-muted-foreground">© {new Date().getFullYear()} M-Ploy. All rights reserved.</p>
+            <a href="https://tribaltechnexus.co.ke" target="_blank" rel="noopener noreferrer" aria-label="Technology by Tribal Tech Nexus (opens in a new tab)" className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/5 px-3.5 py-1.5 text-xs font-semibold text-foreground shadow-sm transition hover:border-primary/50 hover:bg-primary/10 hover:text-primary">
+              <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />
+              Technology by Tribal Tech Nexus
+              <ArrowUpRight className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            </a>
+          </div>
           <div className="flex gap-6">
             {[
               { label: "Terms", href: "/terms" },

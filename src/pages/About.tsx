@@ -151,6 +151,14 @@ const About = () => {
           </div>
         </div>
 
+        <p className="mb-20 text-center text-sm text-muted-foreground">
+          Platform technology led by Brian Olela, CTO, through{" "}
+          <a href="https://tribaltechnexus.co.ke" target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">
+            Tribal Tech Nexus
+          </a>
+          .
+        </p>
+
         <div className="max-w-2xl mx-auto mb-20"><ContactDevelopers /></div>
 
         {/* Stats */}

@@ -27,6 +27,31 @@ serve(async (req) => {
     if (userErr || !user || !user.email) throw new Error("Not authenticated");
     const email: string = user.email;
 
+
+    // A locally active, unexpired tier may have been paid via M-Pesa STK
+    // (mpesa-callback) rather than Paystack. Never let a Paystack lookup
+    // downgrade it: the paid period in paystack_subscribers is the truth
+    // until it expires.
+    const { data: localRow } = await supabase
+      .from("paystack_subscribers")
+      .select("tier, status, current_period_end")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (
+      localRow?.status === "active" &&
+      (localRow.tier === "basic" || localRow.tier === "premium") &&
+      localRow.current_period_end &&
+      new Date(localRow.current_period_end).getTime() > Date.now()
+    ) {
+      return new Response(JSON.stringify({
+        subscribed: true,
+        tier: localRow.tier,
+        subscription_end: localRow.current_period_end,
+      }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200,
+      });
+    }
+
     // Look up Paystack customer by email
     const custRes = await fetch(
       `https://api.paystack.co/customer/${encodeURIComponent(email)}`,

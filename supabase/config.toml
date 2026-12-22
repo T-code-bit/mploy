@@ -19,3 +19,10 @@ project_id = "nlfokrpapmzgazcwfgcp"
     verify_jwt = false
   [functions.newsletter-unsubscribe]
     verify_jwt = false
+
+  [functions.mpesa-stk-push]
+    verify_jwt = true
+  [functions.mpesa-stk-query]
+    verify_jwt = true
+  [functions.mpesa-callback]
+    verify_jwt = false

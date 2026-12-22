@@ -6,12 +6,27 @@ import { SUBSCRIPTION_TIERS, SubscriptionTier } from "@/lib/subscription";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  MPESA_TIER_AMOUNTS_KES,
+  MpesaTier,
+  isValidKenyanPhone,
+  normalizeKenyanPhone,
+} from "@/lib/mpesa";
 
 const tierOrder: SubscriptionTier[] = ["free", "basic", "premium"];
 
 const PricingSection = () => {
-  const { user, subscriptionTier } = useAuth();
+  const { user, subscriptionTier, refreshSubscription } = useAuth();
   const navigate = useNavigate();
   const [loadingTier, setLoadingTier] = useState<string | null>(null);
 
@@ -35,6 +50,109 @@ const PricingSection = () => {
       toast.error(err.message || "Failed to start checkout");
     } finally {
       setLoadingTier(null);
+    }
+  };
+
+
+  const [mpesaTier, setMpesaTier] = useState<MpesaTier | null>(null);
+  const [mpesaPhone, setMpesaPhone] = useState("");
+  const [mpesaState, setMpesaState] = useState<
+    "idle" | "sending" | "waiting" | "pending_setup" | "success" | "failed"
+  >("idle");
+  const [mpesaMessage, setMpesaMessage] = useState("");
+  const pollRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (pollRef.current) window.clearInterval(pollRef.current);
+  }, []);
+
+  const openMpesa = (tier: SubscriptionTier) => {
+    if (!user) {
+      navigate("/auth");
+      return;
+    }
+    if (tier === "free") return;
+    setMpesaTier(tier);
+    setMpesaState("idle");
+    setMpesaMessage("");
+  };
+
+  const pollMpesa = (checkoutRequestId: string) => {
+    let attempts = 0;
+    if (pollRef.current) window.clearInterval(pollRef.current);
+    pollRef.current = window.setInterval(async () => {
+      attempts += 1;
+      try {
+        const { data, error } = await supabase.functions.invoke("mpesa-stk-query", {
+          body: { checkoutRequestId },
+        });
+        if (error) throw error;
+        if (data?.status === "success") {
+          if (pollRef.current) window.clearInterval(pollRef.current);
+          setMpesaState("success");
+          setMpesaMessage(
+            `Payment confirmed${data.receipt ? ` (receipt ${data.receipt})` : ""}. Your plan is now active.`,
+          );
+          await refreshSubscription();
+          toast.success("M-Pesa payment confirmed — plan activated");
+          return;
+        }
+        if (["failed", "cancelled", "timeout"].includes(data?.status)) {
+          if (pollRef.current) window.clearInterval(pollRef.current);
+          setMpesaState("failed");
+          setMpesaMessage(
+            data?.status === "cancelled"
+              ? "Payment cancelled on your phone. No money was taken."
+              : "Payment was not completed. No money was taken — try again.",
+          );
+          return;
+        }
+      } catch {
+        // Keep polling; a failed status check is not a failed payment.
+      }
+      if (attempts >= 24) {
+        if (pollRef.current) window.clearInterval(pollRef.current);
+        setMpesaState("failed");
+        setMpesaMessage(
+          "Still waiting for M-Pesa confirmation. If you entered your PIN, your plan will activate automatically once Safaricom confirms — check back in a few minutes.",
+        );
+      }
+    }, 5000);
+  };
+
+  const handleMpesaPay = async () => {
+    if (!mpesaTier) return;
+    if (!isValidKenyanPhone(mpesaPhone)) {
+      toast.error("Enter a valid Safaricom number, e.g. 0712 345 678");
+      return;
+    }
+    setMpesaState("sending");
+    setMpesaMessage("");
+    try {
+      const { data, error } = await supabase.functions.invoke("mpesa-stk-push", {
+        body: { tier: mpesaTier, phone: normalizeKenyanPhone(mpesaPhone) },
+      });
+      if (error) throw error;
+      if (data?.configured === false || data?.status === "pending_setup") {
+        setMpesaState("pending_setup");
+        setMpesaMessage(
+          data?.message ||
+            "M-Pesa STK Push is being set up. Please use Paystack checkout for now — M-Pesa is available there too.",
+        );
+        return;
+      }
+      if (data?.checkoutRequestId) {
+        setMpesaState("waiting");
+        setMpesaMessage(
+          data.message || "Check your phone and enter your M-Pesa PIN to complete payment.",
+        );
+        pollMpesa(data.checkoutRequestId);
+        return;
+      }
+      throw new Error(data?.error || "M-Pesa checkout unavailable");
+    } catch (err: any) {
+      setMpesaState("failed");
+      setMpesaMessage(err.message || "M-Pesa checkout is unavailable right now.");
     }
   };
 
@@ -62,7 +180,7 @@ const PricingSection = () => {
           <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-foreground mb-5 tracking-tight">
             Plans That Fit <span className="text-gradient-accent">Your Journey</span>
           </h2>
-          <p className="text-muted-foreground text-lg">Secure monthly billing in KES via Paystack — cancel anytime.</p>
+          <p className="text-muted-foreground text-lg">Secure billing in KES via Paystack (auto-recurring) or M-Pesa STK Push (one month at a time) — cancel anytime.</p>
           <p className="mt-2 text-sm text-muted-foreground">CV export costs <strong className="text-foreground">KES 10 per CV on every plan, including Premium</strong> — subscriptions do not include CV exports. The purchase completes after export, verified securely via Paystack.</p>
           <p className="mt-1 text-xs text-muted-foreground">Features marked &ldquo;coming soon&rdquo; are not included in today&apos;s price.</p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
@@ -149,11 +267,92 @@ const PricingSection = () => {
                     getButtonLabel(tierKey)
                   )}
                 </Button>
+                {tierKey !== "free" && !isCurrent && (
+                  <Button
+                    variant="outline"
+                    onClick={() => openMpesa(tierKey)}
+                    className={`w-full rounded-xl h-11 font-semibold mt-2 ${
+                      isHighlighted
+                        ? "bg-transparent border-primary-foreground/40 text-primary-foreground hover:bg-primary-foreground/10"
+                        : "border-green-600/50 text-green-700 hover:bg-green-50"
+                    }`}
+                  >
+                    Pay with M-Pesa
+                  </Button>
+                )}
               </motion.div>
             );
           })}
         </div>
       </div>
+
+      <Dialog
+        open={mpesaTier !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            if (pollRef.current) window.clearInterval(pollRef.current);
+            setMpesaTier(null);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              Pay with M-Pesa{mpesaTier ? ` — ${SUBSCRIPTION_TIERS[mpesaTier].name}` : ""}
+            </DialogTitle>
+            <DialogDescription>
+              {mpesaTier
+                ? `KES ${MPESA_TIER_AMOUNTS_KES[mpesaTier].toLocaleString()} for one month via Lipa na M-Pesa. We send an STK prompt to your phone; enter your PIN to pay. This does not auto-renew — renew each month, or use Paystack for auto-recurring billing.`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="mpesa-phone">Safaricom phone number</Label>
+              <Input
+                id="mpesa-phone"
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="0712 345 678"
+                value={mpesaPhone}
+                onChange={(e) => setMpesaPhone(e.target.value)}
+                disabled={mpesaState === "sending" || mpesaState === "waiting"}
+              />
+            </div>
+            {mpesaMessage && (
+              <p
+                className={`text-sm rounded-lg px-3 py-2 ${
+                  mpesaState === "success"
+                    ? "bg-green-50 text-green-800"
+                    : mpesaState === "waiting" || mpesaState === "sending"
+                      ? "bg-muted text-foreground"
+                      : "bg-amber-50 text-amber-900"
+                }`}
+                role="status"
+              >
+                {mpesaMessage}
+              </p>
+            )}
+            <Button
+              onClick={handleMpesaPay}
+              disabled={
+                mpesaState === "sending" ||
+                mpesaState === "waiting" ||
+                mpesaState === "success"
+              }
+              className="w-full rounded-xl h-11 font-semibold bg-green-600 hover:bg-green-700 text-white"
+            >
+              {mpesaState === "sending" || mpesaState === "waiting" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : mpesaTier ? (
+                `Send STK Push — KES ${MPESA_TIER_AMOUNTS_KES[mpesaTier].toLocaleString()}`
+              ) : (
+                "Send STK Push"
+              )}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 };

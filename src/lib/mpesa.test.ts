@@ -1,0 +1,107 @@
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  MPESA_TIER_AMOUNTS_KES,
+  formatKenyanPhone,
+  isValidKenyanPhone,
+  normalizeKenyanPhone,
+} from "@/lib/mpesa";
+
+const root = process.cwd();
+const read = (path: string) => readFileSync(join(root, path), "utf8");
+
+describe("normalizeKenyanPhone", () => {
+  it("accepts local, international and spaced forms", () => {
+    for (const input of [
+      "0712345678",
+      "0712 345 678",
+      "0712-345-678",
+      "+254712345678",
+      "254712345678",
+      "712345678",
+      "0110123456",
+      "+254 110 123 456",
+    ]) {
+      expect(normalizeKenyanPhone(input)).toMatch(/^254[17]\d{8}$/);
+    }
+    expect(normalizeKenyanPhone("0712345678")).toBe("254712345678");
+    expect(normalizeKenyanPhone("+254110123456")).toBe("254110123456");
+  });
+
+  it("rejects invalid numbers", () => {
+    for (const input of ["", "12345", "071234567", "07123456789", "254212345678", "abcdefghij", "+15551234567"]) {
+      expect(normalizeKenyanPhone(input)).toBeNull();
+      expect(isValidKenyanPhone(input)).toBe(false);
+    }
+  });
+
+  it("formats for display", () => {
+    expect(formatKenyanPhone("254712345678")).toBe("0712 345 678");
+  });
+});
+
+describe("M-Pesa tier amounts", () => {
+  it("match the published KES prices", () => {
+    expect(MPESA_TIER_AMOUNTS_KES.basic).toBe(999);
+    expect(MPESA_TIER_AMOUNTS_KES.premium).toBe(1999);
+  });
+});
+
+describe("Daraja scaffold guards", () => {
+  it("edge functions exist with honest pending-setup state", () => {
+    const push = read("supabase/functions/mpesa-stk-push/index.ts");
+    expect(push).toContain("pending_setup");
+    expect(push).toContain("CustomerBuyGoodsOnline");
+    expect(push).toContain("mpesa-callback");
+    expect(read("supabase/functions/mpesa-stk-query/index.ts")).toContain("mpesa_payments");
+  });
+
+  it("callback activates only through the amount/phone-checked RPC", () => {
+    const callback = read("supabase/functions/mpesa-callback/index.ts");
+    expect(callback).toContain("apply_mpesa_payment_success");
+    const migration = read("supabase/migrations/20261222140000_mpesa_daraja.sql");
+    expect(migration).toContain("payment.amount_kes <> p_amount_kes");
+    expect(migration).toContain("already_applied");
+    expect(migration).toContain("REVOKE ALL ON public.mpesa_payments FROM PUBLIC, anon, authenticated");
+  });
+
+  it("callback is the only unauthenticated mpesa function", () => {
+    const config = read("supabase/config.toml");
+    expect(config).toMatch(/\[functions\.mpesa-callback\]\s*\n\s*verify_jwt = false/);
+    expect(config).toMatch(/\[functions\.mpesa-stk-push\]\s*\n\s*verify_jwt = true/);
+    expect(config).toMatch(/\[functions\.mpesa-stk-query\]\s*\n\s*verify_jwt = true/);
+  });
+
+  it("no Daraja secret values are committed; only env names", () => {
+    for (const path of [
+      "supabase/functions/_shared/daraja.ts",
+      "supabase/functions/mpesa-stk-push/index.ts",
+      "supabase/functions/mpesa-callback/index.ts",
+      "supabase/functions/mpesa-stk-query/index.ts",
+      "src/lib/mpesa.ts",
+      "src/components/landing/PricingSection.tsx",
+    ]) {
+      const content = read(path);
+      expect(content).not.toMatch(/DARAJA_(CONSUMER_KEY|CONSUMER_SECRET|PASSKEY)\s*=\s*["'][^"']+["']/);
+    }
+    const shared = read("supabase/functions/_shared/daraja.ts");
+    for (const name of ["DARAJA_CONSUMER_KEY", "DARAJA_CONSUMER_SECRET", "DARAJA_PASSKEY", "DARAJA_SHORTCODE"]) {
+      expect(shared).toContain(`Deno.env.get("${name}")`);
+    }
+  });
+
+  it("Paystack check cannot downgrade an active M-Pesa-paid tier", () => {
+    const check = read("supabase/functions/paystack-check-subscription/index.ts");
+    expect(check).toContain("locally active");
+    expect(check.indexOf("locally active")).toBeLessThan(check.indexOf("Look up Paystack customer"));
+  });
+
+  it("pricing UI offers M-Pesa alongside Paystack with honest copy", () => {
+    const pricing = read("src/components/landing/PricingSection.tsx");
+    expect(pricing).toContain("Pay with M-Pesa");
+    expect(pricing).toContain("does not auto-renew");
+    expect(pricing).toContain("mpesa-stk-push");
+    expect(pricing).toContain("mpesa-stk-query");
+  });
+});

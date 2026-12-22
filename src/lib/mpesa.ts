@@ -9,6 +9,9 @@ export const MPESA_TIER_AMOUNTS_KES = {
 
 export type MpesaTier = keyof typeof MPESA_TIER_AMOUNTS_KES;
 
+/** One-off CV export unlock via M-Pesa STK Push. */
+export const MPESA_CV_EXPORT_AMOUNT_KES = 10;
+
 /**
  * Normalize a Kenyan mobile number to Daraja format: 2547XXXXXXXX or
  * 2541XXXXXXXX (12 digits). Accepts 07…, 01…, 254…, +254…, with spaces,

@@ -13,6 +13,8 @@
 export const MPESA_TIER_AMOUNTS_KES: Record<string, number> = {
   basic: 999,
   premium: 1999,
+  // One-off CV export unlock (not a subscription tier).
+  cv_export: 10,
 };
 
 export interface DarajaConfig {

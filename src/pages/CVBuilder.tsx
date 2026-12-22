@@ -15,6 +15,7 @@ import UpgradeBanner from "@/components/UpgradeBanner";
 import PaywallOverlay from "@/components/PaywallOverlay";
 import { Progress } from "@/components/ui/progress";
 import { supabase } from "@/integrations/supabase/client";
+import { isValidKenyanPhone } from "@/lib/mpesa";
 
 interface Experience {
   id: string;
@@ -96,6 +97,8 @@ const CVBuilder = () => {
   const [pendingPurchaseReference, setPendingPurchaseReference] = useState<string | null>(null);
   const [pendingCheckoutUrl, setPendingCheckoutUrl] = useState<string | null>(null);
   const [needsFinalization, setNeedsFinalization] = useState(false);
+  const [mpesaPhone, setMpesaPhone] = useState("");
+  const [mpesaBusy, setMpesaBusy] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState(1);
   const [aiSuggestions, setAiSuggestions] = useState<string>("");
   const [aiLoading, setAiLoading] = useState(false);
@@ -492,6 +495,45 @@ const CVBuilder = () => {
     }
   };
 
+  const startMpesaCvExport = async () => {
+    if (!user) { toast.error("Please sign in to pay for and export your CV"); return; }
+    if (!isValidKenyanPhone(mpesaPhone)) { toast.error("Enter a valid Safaricom number, e.g. 0712 345 678"); return; }
+    setMpesaBusy(true);
+    setPaymentStatus("Sending M-Pesa prompt for KES 10…");
+    try {
+      const { data, error } = await supabase.functions.invoke("mpesa-stk-push", {
+        body: { product: "cv_export", phone: mpesaPhone },
+      });
+      if (error) throw error;
+      if (!data?.checkoutRequestId) throw new Error(data?.message || "M-Pesa prompt could not be sent");
+      setPaymentStatus("Check your phone and enter your M-Pesa PIN to complete payment.");
+      // Poll until Safaricom callback settles the payment (max ~2 minutes).
+      for (let i = 0; i < 24; i++) {
+        await new Promise((r) => setTimeout(r, 5000));
+        const { data: q } = await supabase.functions.invoke("mpesa-stk-query", {
+          body: { checkoutRequestId: data.checkoutRequestId },
+        });
+        if (q?.status === "success" && q?.receipt) {
+          setVerifiedPurchaseReference(q.receipt);
+          setPaymentStatus("M-Pesa payment verified — CV Builder unlocked.");
+          toast.success("Payment verified — CV Builder unlocked.");
+          return;
+        }
+        if (["failed", "cancelled", "timeout"].includes(q?.status)) {
+          setPaymentStatus("M-Pesa payment was not completed. You can try again.");
+          toast.error("M-Pesa payment was not completed");
+          return;
+        }
+      }
+      setPaymentStatus("Still waiting for M-Pesa confirmation. Refresh in a moment — do not pay again yet.");
+    } catch (err: any) {
+      setPaymentStatus("");
+      toast.error(err.message || "Failed to send M-Pesa prompt");
+    } finally {
+      setMpesaBusy(false);
+    }
+  };
+
   const verifyPurchase = async (reference: string) => {
     setDownloading(true);
     setPaymentStatus("Verifying your KES 10 payment securely with Paystack…");
@@ -634,13 +676,23 @@ const CVBuilder = () => {
                   </div>
                   <h2 className="font-display text-xl font-semibold text-foreground">Unlock one CV build for KES 10</h2>
                   <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                    A verified, one-off Paystack payment unlocks this builder for one CV session. Your purchase is finalized only after its PDF export succeeds.
+                    A verified, one-off KES 10 payment — M-Pesa or Paystack — unlocks this builder for one CV session. Your purchase is finalized only after its PDF export succeeds.
                   </p>
                   <p className="mt-3 text-xs text-muted-foreground">{paymentStatus || "Start secure checkout to build your CV."}</p>
                   <Button onClick={startPaidExport} disabled={downloading} className="mt-6 gap-2 rounded-xl bg-gradient-primary text-primary-foreground">
                     {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : pendingPurchaseReference ? <CheckCircle2 className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
                     {pendingPurchaseReference ? "Verify KES 10 payment" : "Pay KES 10 to start building"}
                   </Button>
+                  <div className="mx-auto mt-6 max-w-sm border-t border-border pt-6">
+                    <p className="text-sm font-medium text-foreground">Pay with M-Pesa — KES 10</p>
+                    <div className="mt-3 flex gap-2">
+                      <Input placeholder="0712 345 678" inputMode="tel" className="rounded-xl h-11" value={mpesaPhone} onChange={(e) => setMpesaPhone(e.target.value)} disabled={mpesaBusy} />
+                      <Button variant="outline" onClick={startMpesaCvExport} disabled={mpesaBusy || downloading} className="h-11 shrink-0 rounded-xl">
+                        {mpesaBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Send prompt"}
+                      </Button>
+                    </div>
+                    <p className="mt-2 text-xs text-muted-foreground">We send an STK prompt to your phone; enter your PIN to unlock.</p>
+                  </div>
                   {pendingPurchaseReference && pendingCheckoutUrl && (
                     <Button variant="outline" onClick={() => window.location.assign(pendingCheckoutUrl)} disabled={downloading} className="ml-3 mt-6 rounded-xl">
                       Return to Paystack checkout

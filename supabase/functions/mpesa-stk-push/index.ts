@@ -11,9 +11,10 @@ import {
   normalizeKenyanPhone,
 } from "../_shared/daraja.ts";
 
-// POST { tier: "basic" | "premium", phone: "07…" }
+// POST { tier: "basic" | "premium" | "cv_export", phone: "07…" }
+// (product: "cv_export" is accepted as an alias for tier.)
 // Sends an M-Pesa STK Push (Lipa na M-Pesa, Till / Buy Goods) for one
-// month of the tier. Activation happens only in mpesa-callback after
+// month of the tier, or KES 10 for one CV export unlock. Activation happens only in mpesa-callback after
 // Safaricom confirms. Until Daraja secrets are set this returns an
 // honest { configured: false, status: "pending_setup" } and charges
 // nothing.
@@ -37,9 +38,9 @@ serve(async (req) => {
     if (userErr || !user?.email) return darajaJson({ error: "Not authenticated" }, 401);
 
     const body = await req.json().catch(() => ({}));
-    const tier = String(body.tier || "");
+    const tier = String(body.tier || body.product || "");
     const amount = MPESA_TIER_AMOUNTS_KES[tier];
-    if (!amount) return darajaJson({ error: "Invalid tier" }, 400);
+    if (!amount) return darajaJson({ error: "Invalid tier or product" }, 400);
 
     const phone = normalizeKenyanPhone(body.phone);
     if (!phone) {
@@ -65,6 +66,7 @@ serve(async (req) => {
       .from("mpesa_payments")
       .select("checkout_request_id, created_at")
       .eq("user_id", user.id)
+      .eq("tier", tier)
       .eq("status", "pending")
       .gte("created_at", new Date(Date.now() - 60_000).toISOString())
       .order("created_at", { ascending: false })
@@ -79,7 +81,9 @@ serve(async (req) => {
       });
     }
 
-    const accountReference = `MPLOY-${tier.toUpperCase()}-${user.id.slice(0, 8)}`;
+    const accountReference = tier === "cv_export"
+      ? `MPLOY-CV-${user.id.slice(0, 8)}`
+      : `MPLOY-${tier.toUpperCase()}-${user.id.slice(0, 8)}`;
     const { data: payment, error: insertError } = await supabase
       .from("mpesa_payments")
       .insert({
@@ -124,7 +128,7 @@ serve(async (req) => {
           PhoneNumber: phone,
           CallBackURL: callbackUrl,
           AccountReference: accountReference.slice(0, 12),
-          TransactionDesc: `M-Ploy ${tier} 1 month`.slice(0, 13),
+          TransactionDesc: (tier === "cv_export" ? "M-Ploy CV export" : `M-Ploy ${tier} 1 month`).slice(0, 13),
         }),
       });
       const stkJson = await stkRes.json().catch(() => ({}));

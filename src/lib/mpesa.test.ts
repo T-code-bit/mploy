@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  MPESA_CV_EXPORT_AMOUNT_KES,
   MPESA_TIER_AMOUNTS_KES,
   formatKenyanPhone,
   isValidKenyanPhone,
@@ -105,5 +106,22 @@ describe("Daraja scaffold guards", () => {
     expect(pricing).toContain("does not auto-renew");
     expect(pricing).toContain("mpesa-stk-push");
     expect(pricing).toContain("mpesa-stk-query");
+  });
+});
+
+describe("M-Pesa CV export KES 10", () => {
+  it("amount is 10 and callback unlocks CV without subscription", () => {
+    expect(MPESA_CV_EXPORT_AMOUNT_KES).toBe(10);
+    const shared = read("supabase/functions/_shared/daraja.ts");
+    expect(shared).toContain("cv_export: 10");
+    const push = read("supabase/functions/mpesa-stk-push/index.ts");
+    expect(push).toContain('body.product');
+    const migration = read("supabase/migrations/20261222143000_mpesa_cv_export.sql");
+    expect(migration).toContain("'cv_export'");
+    expect(migration).toContain("INSERT INTO public.cv_export_purchases");
+    expect(migration.indexOf("cv_export")).toBeLessThan(migration.indexOf("paystack_subscribers"));
+    const cv = read("src/pages/CVBuilder.tsx");
+    expect(cv).toContain('product: "cv_export"');
+    expect(cv).toContain("Pay with M-Pesa — KES 10");
   });
 });

@@ -91,13 +91,29 @@ export async function generateCertificatePdf(cert: CertificateData): Promise<any
     doc.restoreGraphicsState();
   }
   if (arms) doc.addImage(arms, "PNG", W - 53, 18, 28, 26.4);
-  doc.setDrawColor(...GOLD); doc.setLineWidth(0.6); doc.circle(C, 31, 13.5);
-  doc.setDrawColor(...TEAL); doc.setLineWidth(0.3); doc.circle(C, 31, 12.2);
-  doc.setTextColor(...NAVY); doc.setFont("times", "bold"); doc.setFontSize(10.5);
-  doc.text("M-PLOY", C, 29.6, { align: "center" });
-  doc.setFont("helvetica", "bold"); doc.setFontSize(5.2); doc.setTextColor(...TEAL);
-  doc.text("SKILLS", C, 33.6, { align: "center" });
-  doc.text("ACADEMY", C, 36.8, { align: "center" });
+  // Canva-template medallion: gold coin, graduation cap, laurel wreath
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI * (0.72 - i * 0.11) * side + (side < 0 ? Math.PI : 0);
+      const lx = C + Math.cos(a) * 15.2, ly = 31 + Math.sin(a) * 15.2;
+      doc.setFillColor(176, 132, 46);
+      doc.ellipse(lx, ly, 2.6, 1.05, "F");
+    }
+  }
+  doc.setFillColor(212, 175, 55); doc.circle(C, 31, 12.6, "F");
+  doc.setFillColor(232, 201, 106); doc.circle(C, 31, 11.2, "F");
+  doc.setFillColor(201, 162, 39); doc.circle(C, 31, 9.4, "F");
+  doc.setDrawColor(146, 110, 32); doc.setLineWidth(0.5); doc.circle(C, 31, 12.6);
+  doc.setLineWidth(0.3); doc.circle(C, 31, 10.2);
+  // Graduation cap
+  doc.setFillColor(...NAVY);
+  doc.triangle(C - 7.5, 28.6, C + 7.5, 28.6, C, 25.4, "F");
+  doc.triangle(C - 7.5, 28.6, C + 7.5, 28.6, C, 31.4, "F");
+  doc.rect(C - 3.6, 30.2, 7.2, 3.4, "F");
+  doc.setDrawColor(...GOLD); doc.setLineWidth(0.55); doc.line(C + 6.8, 28.8, C + 6.8, 33.6);
+  doc.setFillColor(...GOLD); doc.circle(C + 6.8, 34.2, 0.85, "F");
+  doc.setTextColor(...NAVY); doc.setFont("helvetica", "bold"); doc.setFontSize(4.6);
+  doc.text("M-PLOY ACADEMY", C, 38.6, { align: "center" });
 
   // Presentation hierarchy (mirrors the classic formal layout)
   doc.setTextColor(...NAVY); doc.setFont("times", "bolditalic"); doc.setFontSize(21);
@@ -151,15 +167,19 @@ export async function generateCertificatePdf(cert: CertificateData): Promise<any
   const cy = 206;
   doc.saveGraphicsState();
   doc.setGState(new doc.GState({ opacity: 0.92 }));
-  doc.setDrawColor(...TEAL); doc.setLineWidth(1.5); doc.circle(C, cy, 19);
-  doc.setLineWidth(0.5); doc.setDrawColor(...GOLD); doc.circle(C, cy, 16.4);
-  doc.setDrawColor(...TEAL); doc.setLineWidth(0.3); doc.circle(C, cy, 12.6);
+  // Embossed gold seal (Canva template)
+  doc.setFillColor(201, 162, 39); doc.circle(C, cy, 19, "F");
+  doc.setFillColor(226, 192, 92); doc.circle(C, cy, 17.4, "F");
+  doc.setFillColor(240, 216, 138); doc.circle(C, cy, 13.2, "F");
+  doc.setDrawColor(146, 110, 32); doc.setLineWidth(0.7); doc.circle(C, cy, 19);
+  doc.setLineWidth(0.4); doc.circle(C, cy, 15.8);
+  doc.setLineWidth(0.3); doc.circle(C, cy, 12.6);
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2;
     doc.setFillColor(...GOLD);
     doc.circle(C + Math.cos(a) * 14.5, cy + Math.sin(a) * 14.5, 0.45, "F");
   }
-  doc.setTextColor(...TEAL); doc.setFont("helvetica", "bold"); doc.setFontSize(11);
+  doc.setTextColor(...NAVY); doc.setFont("helvetica", "bold"); doc.setFontSize(11);
   doc.text("M-PLOY", C, cy - 3.4, { align: "center" });
   doc.setFontSize(6); doc.text("SKILLS ACADEMY", C, cy + 0.8, { align: "center" });
   doc.setFontSize(6.2); doc.text("★ VERIFIED ★", C, cy + 5, { align: "center" });

@@ -366,7 +366,7 @@ const Jobs = () => {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
-      <div className="pt-24 pb-16">
+      <div className="pt-8 pb-16">
         <div className="container mx-auto px-4">
           {/* Hero header */}
           <div className="relative mb-10 rounded-2xl bg-hero p-8 sm:p-12 overflow-hidden">

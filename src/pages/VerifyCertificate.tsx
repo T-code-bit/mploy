@@ -24,7 +24,7 @@ const VerifyCertificate = () => {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
-      <main className="mx-auto max-w-xl px-4 py-16 text-center">
+      <main className="mx-auto max-w-xl px-4 pt-10 pb-16 text-center">
         {loading ? <p className="text-muted-foreground">Checking certificate {code}…</p>
         : result?.valid ? (
           <>

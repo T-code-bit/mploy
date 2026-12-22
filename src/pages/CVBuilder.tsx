@@ -602,7 +602,7 @@ const CVBuilder = () => {
   return (
     <div className="min-h-screen bg-background bg-mesh">
       <Navbar />
-      <div className="pt-24 pb-16">
+      <div className="pt-8 pb-16">
         <div className="container mx-auto px-4">
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-10">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/8 mb-4">

@@ -92,7 +92,7 @@ const Events = () => {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
-      <div className="pb-16 pt-24">
+      <div className="pb-16 pt-8">
         <div className="container mx-auto px-4">
           {/* Hero */}
           <div className="mb-10 overflow-hidden rounded-3xl bg-gradient-primary px-6 py-12 text-primary-foreground sm:px-10">

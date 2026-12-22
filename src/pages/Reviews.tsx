@@ -90,7 +90,7 @@ const Reviews = () => {
         <div className="absolute -top-32 -left-32 w-[480px] h-[480px] rounded-full bg-primary/15 blur-[120px]" />
         <div className="absolute -bottom-40 right-0 w-[420px] h-[420px] rounded-full bg-secondary/15 blur-[120px]" />
 
-        <div className="relative max-w-6xl mx-auto px-4 pt-20 pb-16 text-center">
+        <div className="relative max-w-6xl mx-auto px-4 pt-10 pb-16 text-center">
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}

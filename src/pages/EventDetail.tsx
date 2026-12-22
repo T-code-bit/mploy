@@ -70,7 +70,7 @@ const EventDetail = () => {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
-      <div className="pb-16 pt-24">
+      <div className="pb-16 pt-8">
         <div className="container mx-auto max-w-4xl px-4">
           <Button asChild variant="ghost" size="sm" className="mb-6 rounded-xl">
             <Link to="/events">

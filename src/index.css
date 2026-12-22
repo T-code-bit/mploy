@@ -380,7 +380,9 @@
 
 /* Installed-app mode: native shell replaces website chrome. */
 .mploy-app-mode [data-website-chrome] { display: none !important; }
-.mploy-app-mode main.pt-24, .mploy-app-mode main.pt-28 { padding-top: 1.5rem !important; }
+.mploy-app-mode main.pt-8 { padding-top: 1.5rem !important; }
+/* Anchor targets clear the fixed top banner + navbar. */
+section[id], main[id], div[id], h1[id], h2[id], h3[id] { scroll-margin-top: 7.5rem; }
 .mploy-app-mode { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 .mploy-app-mode [data-coach-launcher] { display: none !important; }
 /* Cookie banner sits above the bottom tab bar in the app. */

@@ -6,6 +6,7 @@ import mployLogo from "@/assets/mploy-logo.png";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
 import { FestiveGreetingBar, FestiveLights } from "@/components/FestiveSeason";
+import { useFestiveSeason } from "@/hooks/useFestiveSeason";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,7 +15,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-const Navbar = () => {
+const Navbar = ({ overlay = false }: { overlay?: boolean }) => {
+  const festive = useFestiveSeason();
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -48,6 +50,7 @@ const Navbar = () => {
   const closeMobile = () => setMobileOpen(false);
 
   return (
+    <>
     <nav data-website-chrome className="fixed top-0 left-0 right-0 z-50 glass">
       <FestiveGreetingBar />
       <div className="container mx-auto flex items-center justify-between h-16 px-4">
@@ -261,6 +264,13 @@ const Navbar = () => {
       </AnimatePresence>
       <FestiveLights />
     </nav>
+    {/* Reserve exact fixed-header height (festive bar 2rem + nav 4rem + lights)
+        so page content never slides under the top banner. Overlay pages
+        (homepage hero) opt out and provide their own top padding. */}
+    {!overlay && (
+      <div data-website-chrome data-site-header-spacer aria-hidden="true" className={festive ? "h-[6.5rem]" : "h-[4.5rem]"} />
+    )}
+    </>
   );
 };
 

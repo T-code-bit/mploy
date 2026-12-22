@@ -68,7 +68,7 @@ const AcademyLesson = () => {
     return (
       <div className="min-h-screen bg-background">
         <Navbar />
-        <div className="container mx-auto max-w-3xl px-4 pb-16 pt-24">
+        <div className="container mx-auto max-w-3xl px-4 pb-16 pt-8">
           <h1 data-route-heading tabIndex={-1} className="mb-3 font-display text-3xl font-bold text-foreground outline-none">
             Lesson not found
           </h1>
@@ -106,7 +106,7 @@ const AcademyLesson = () => {
   return (
     <div className="min-h-screen bg-background bg-mesh">
       <Navbar />
-      <div className="container mx-auto max-w-3xl px-4 pb-16 pt-24">
+      <div className="container mx-auto max-w-3xl px-4 pb-16 pt-8">
         <div className="mb-6">{backToCourse}</div>
 
         <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-primary">

@@ -27,7 +27,7 @@ const Index = () => {
   if (isAppMode()) return <AppHome />;
   return (
   <div className="min-h-screen">
-    <Navbar />
+    <Navbar overlay />
     {birthdayActive ? <SwipeHero /> : <HeroSection />}
     <TrustedBySection />
     <BookStrip />

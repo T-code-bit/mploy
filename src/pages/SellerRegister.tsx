@@ -80,7 +80,7 @@ const SellerRegister = () => {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
-      <div className="pb-16 pt-24">
+      <div className="pb-16 pt-8">
         <div className="container mx-auto max-w-2xl px-4">
           <h1 className="font-display text-4xl font-bold tracking-tight text-foreground">
             Sell on the M-Ploy Marketplace

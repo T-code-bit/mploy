@@ -85,7 +85,7 @@ const Shop = () => {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
-      <div className="pb-16 pt-24">
+      <div className="pb-16 pt-8">
         <div className="container mx-auto px-4">
           <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
             <div>

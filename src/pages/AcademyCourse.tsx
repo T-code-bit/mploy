@@ -91,7 +91,7 @@ const AcademyCourse = () => {
     return (
       <div className="min-h-screen bg-background">
         <Navbar />
-        <div className="container mx-auto max-w-3xl px-4 pb-16 pt-24">
+        <div className="container mx-auto max-w-3xl px-4 pb-16 pt-8">
           <h1 data-route-heading tabIndex={-1} className="mb-3 font-display text-3xl font-bold text-foreground outline-none">
             Course not found
           </h1>
@@ -118,7 +118,7 @@ const AcademyCourse = () => {
   return (
     <div className="min-h-screen bg-background bg-mesh">
       <Navbar />
-      <div className="container mx-auto max-w-5xl px-4 pb-16 pt-24">
+      <div className="container mx-auto max-w-5xl px-4 pb-16 pt-8">
         <Button asChild variant="ghost" size="sm" className="mb-6 rounded-xl">
           <Link to="/academy" onClick={() => requestScrollRestore("/academy")}>
             <ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden="true" /> All courses

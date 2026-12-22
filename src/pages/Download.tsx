@@ -46,7 +46,7 @@ const DownloadPage = () => {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
-      <main className="pt-24 pb-16">
+      <main className="pt-8 pb-16">
         <div className="container mx-auto px-4 max-w-3xl">
           <div className="text-center mb-10">
             <img src={mployLogo} alt="M-Ploy logo" className="h-16 w-auto mx-auto mb-5 object-contain mix-blend-multiply" />

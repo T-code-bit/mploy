@@ -49,6 +49,11 @@ const SellerDashboard = lazy(() => import("./pages/SellerDashboard"));
 const Events = lazy(() => import("./pages/Events"));
 const EventDetail = lazy(() => import("./pages/EventDetail"));
 const DownloadPage = lazy(() => import("./pages/Download"));
+const Family = lazy(() => import("./pages/Family"));
+const SuccessWall = lazy(() => import("./pages/SuccessWall"));
+const Employers = lazy(() => import("./pages/Employers"));
+const Counties = lazy(() => import("./pages/Counties"));
+const MockInterview = lazy(() => import("./pages/MockInterview"));
 const AppSettings = lazy(() => import("./pages/app/AppSettings"));
 const AppMore = lazy(() => import("./pages/app/AppMore"));
 const AppNotifications = lazy(() => import("./pages/app/Notifications"));
@@ -189,6 +194,11 @@ const App = () => (
               <Route path="/app/settings" element={<AppOnly websiteTo="/profile"><AppSettings /></AppOnly>} />
               <Route path="/app/more" element={<AppOnly websiteTo="/"><AppMore /></AppOnly>} />
               <Route path="/app/notifications" element={<AppOnly websiteTo="/dashboard"><AppNotifications /></AppOnly>} />
+              <Route path="/family" element={<Family />} />
+              <Route path="/success" element={<SuccessWall />} />
+              <Route path="/employers" element={<Employers />} />
+              <Route path="/counties" element={<Counties />} />
+              <Route path="/mock-interview" element={<MockInterview />} />
               <Route path="/events" element={<Events />} />
               <Route path="/events/:slug" element={<EventDetail />} />
               <Route path="/shop" element={<Shop />} />

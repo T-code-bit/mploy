@@ -30,6 +30,8 @@ import { toast } from "sonner";
 import { uploadUserFile, validateUpload } from "@/lib/file-storage";
 import JobDescription from "@/components/JobDescription";
 import { jobDescriptionText } from "@/lib/job-description";
+import { countyForLocation, whatsAppShareJobUrl } from "@/lib/uniqueness";
+import { MessageCircle, X } from "lucide-react";
 
 const categories = ["All", "Remote", "Full-time", "Part-time", "Contract", "Internship"];
 const APPLICATION_FILE_ACCEPT = [
@@ -151,6 +153,7 @@ const Jobs = () => {
   const [locationFilter, setLocationFilter] = useState(savedFilters.locationFilter ?? "All");
   const [typeFilter, setTypeFilter] = useState(savedFilters.typeFilter ?? "All");
   const [verifiedOnly, setVerifiedOnly] = useState(Boolean(savedFilters.verifiedOnly));
+  const countyFilter = searchParams.get("county");
   useEffect(() => {
     try { localStorage.setItem("mploy-state-jobs-filters", JSON.stringify({ activeFilter, categoryFilter, locationFilter, typeFilter, verifiedOnly })); } catch { /* ignore */ }
   }, [activeFilter, categoryFilter, locationFilter, typeFilter, verifiedOnly]);
@@ -314,8 +317,9 @@ const Jobs = () => {
     const matchesLocation = locationFilter === "All" || job.location === locationFilter;
     const matchesType = typeFilter === "All" || job.type === typeFilter;
     const matchesVerified = !verifiedOnly || Boolean(job.is_verified);
+    const matchesCounty = !countyFilter || countyForLocation(job.location) === countyFilter;
 
-    return matchesSearch && matchesFilter && matchesCategory && matchesLocation && matchesType && matchesVerified;
+    return matchesSearch && matchesFilter && matchesCategory && matchesLocation && matchesType && matchesVerified && matchesCounty;
   });
 
   const timeAgo = (dateStr: string) => {
@@ -444,6 +448,17 @@ const Jobs = () => {
                   Verified listings only
                 </label>
               </div>
+            </div>
+          )}
+
+          {countyFilter && (
+            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-primary/25 bg-primary/5 px-4 py-3 text-sm">
+              <MapPin className="h-4 w-4 text-primary" aria-hidden="true" />
+              <span className="font-semibold text-foreground">Showing jobs in {countyFilter} County</span>
+              <button type="button" onClick={() => { const p = new URLSearchParams(searchParams); p.delete("county"); setSearchParams(p, { replace: true }); }}
+                className="ml-auto inline-flex items-center gap-1 rounded-lg bg-card px-2.5 py-1 text-xs font-bold text-primary border border-border">
+                <X className="h-3.5 w-3.5" /> Clear county
+              </button>
             </div>
           )}
 
@@ -576,6 +591,11 @@ const Jobs = () => {
                             >
                               <Eye className="h-3.5 w-3.5" /> View Details
                             </Button>
+                            <Button size="sm" variant="outline" className="gap-1.5 rounded-xl" asChild>
+                              <a href={whatsAppShareJobUrl(job)} target="_blank" rel="noopener noreferrer" aria-label={`Share ${job.title} on WhatsApp`}>
+                                <MessageCircle className="h-3.5 w-3.5 text-emerald-600" /> WhatsApp
+                              </a>
+                            </Button>
                             {isJobExpired(job) ? (
                               <Button size="sm" variant="outline" disabled className="gap-1.5 rounded-xl px-5" aria-disabled="true">
                                 Deadline passed
@@ -666,6 +686,11 @@ const Jobs = () => {
                 </div>
               )}
               <p className="text-xs text-muted-foreground">Posted {new Date(viewJob.created_at).toLocaleDateString()}</p>
+              <Button variant="outline" className="w-full gap-2 rounded-xl" asChild>
+                <a href={whatsAppShareJobUrl(viewJob)} target="_blank" rel="noopener noreferrer">
+                  <MessageCircle className="h-4 w-4 text-emerald-600" /> Share this job on WhatsApp
+                </a>
+              </Button>
             </div>
           )}
         </DialogContent>

@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import {
   FileText, LayoutDashboard, CalendarDays, ShoppingBag, Baby, User, Settings,
-  Bell, Download, Info, ChevronRight, Bot, Briefcase, GraduationCap,
+  Bell, Download, Info, ChevronRight, Bot, Briefcase, GraduationCap, Map as MapIcon, Mic, Users, Trophy, Building2,
 } from "lucide-react";
 import usePageTitle from "@/hooks/usePageTitle";
 import { APP_VERSION } from "@/lib/app-download";
@@ -23,12 +23,17 @@ const GROUPS: { title: string; items: { href: string; label: string; icon: typeo
       { href: "/events", label: "Events", icon: CalendarDays },
       { href: "/kids", label: "Kids Learning Center", icon: Baby },
       { href: "/shop", label: "Marketplace", icon: ShoppingBag },
+      { href: "/counties", label: "Jobs by County", icon: MapIcon },
+      { href: "/mock-interview", label: "AI Mock Interview", icon: Mic },
+      { href: "/employers", label: "Verified Employers", icon: Building2 },
+      { href: "/success", label: "Success Wall", icon: Trophy },
     ],
   },
   {
     title: "My account",
     items: [
       { href: "/dashboard", label: "My Dashboard", icon: LayoutDashboard },
+      { href: "/family", label: "Family Account", icon: Users },
       { href: "/profile", label: "My Profile", icon: User },
       { href: "/seller/dashboard", label: "Seller Dashboard", icon: ShoppingBag },
       { href: "/seller/register", label: "Become a Seller", icon: ShoppingBag },

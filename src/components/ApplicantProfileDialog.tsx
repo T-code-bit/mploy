@@ -17,6 +17,7 @@ import { useAvatarUrl } from "@/lib/avatar";
 import { toast } from "sonner";
 import DocumentPreviewDialog from "@/components/DocumentPreviewDialog";
 import ApplicationStatusHistory from "@/components/ApplicationStatusHistory";
+import { TrustScoreCard } from "@/components/uniqueness/TrustScore";
 
 interface ApplicantProfile {
   full_name: string;
@@ -189,6 +190,8 @@ const ApplicantProfileDialog = ({ applicantId, applicationId, open, onOpenChange
                   {profile.bio && <p className="text-sm text-muted-foreground">{profile.bio}</p>}
                 </div>
               </div>
+
+              {applicantId && <TrustScoreCard userId={applicantId} title="Candidate Trust Score" />}
 
               {/* Contact Info */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

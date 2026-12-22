@@ -18,6 +18,8 @@ import usePageTitle from "@/hooks/usePageTitle";
 import useBirthdayCelebration from "@/hooks/useBirthdayCelebration";
 import BirthdayCelebration from "@/components/BirthdayCelebration";
 import SwipeHero from "@/components/SwipeHero";
+import { UniquenessSection } from "@/components/uniqueness/UniquenessSection";
+import { EmployerSpotlightSection } from "@/components/uniqueness/EmployerSpotlight";
 import { isAppMode } from "@/lib/app-shell";
 import AppHome from "@/pages/app/AppHome";
 
@@ -33,6 +35,8 @@ const Index = () => {
     <BookStrip />
     <ProblemSection />
     <FeaturesSection />
+    <UniquenessSection />
+    <EmployerSpotlightSection />
     <VideoShowcaseSection />
     <ValuePropositionSection />
     <HowItWorksSection />

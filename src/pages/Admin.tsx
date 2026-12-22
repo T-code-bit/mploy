@@ -66,6 +66,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import AdminEvents from "@/components/admin/AdminEvents";
+import AdminSuccess from "@/components/admin/AdminSuccess";
 import KidsPinReset from "@/components/admin/KidsPinReset";
 import JobDescriptionEditor from "@/components/JobDescriptionEditor";
 import ApplicationStatusHistory from "@/components/ApplicationStatusHistory";
@@ -256,6 +257,7 @@ const NAV: { key: AdminView; label: string; icon: LucideIcon }[] = [
   { key: "kids", label: "Kids Oversight", icon: Sparkles },
   { key: "marketplace", label: "Marketplace", icon: Store },
   { key: "events", label: "Events", icon: CalendarDays },
+  { key: "success", label: "Success & Verified", icon: Star },
   { key: "settings", label: "Integrations", icon: Settings },
 ];
 
@@ -2760,6 +2762,9 @@ const Admin = () => {
 
       case "events":
         return <AdminEvents />;
+
+      case "success":
+        return <AdminSuccess />;
 
       case "marketplace": {
         return (

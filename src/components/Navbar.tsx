@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Menu, X, LogOut, ChevronDown, Home, Briefcase, FileText, GraduationCap, LayoutDashboard, Building2, Info, Shield, Scale, Cookie, Sparkles, Store, CalendarDays } from "lucide-react";
+import { Menu, X, LogOut, ChevronDown, Home, Briefcase, FileText, GraduationCap, LayoutDashboard, Building2, Info, Shield, Scale, Cookie, Sparkles, Store, CalendarDays, Map as MapIcon, Mic, Users, Trophy } from "lucide-react";
 import mployLogo from "@/assets/mploy-logo.png";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
@@ -30,12 +30,17 @@ const Navbar = ({ overlay = false }: { overlay?: boolean }) => {
     { label: "Kids Hub", href: "/kids", icon: Sparkles },
     { label: "Marketplace", href: "/shop", icon: Store },
     { label: "Events", href: "/events", icon: CalendarDays },
+    { label: "Counties", href: "/counties", icon: MapIcon },
+    { label: "Mock Interview", href: "/mock-interview", icon: Mic },
     ...(user && userRole !== "admin" ? [{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard }] : []),
     ...(userRole === "employer" ? [{ label: "Employer Portal", href: "/employer", icon: Building2 }] : []),
     ...(userRole === "admin" ? [{ label: "Admin Console", href: "/admin", icon: Shield }] : []),
   ];
 
   const secondaryLinks = [
+    { label: "Family Account", href: "/family", icon: Users },
+    { label: "Success Wall", href: "/success", icon: Trophy },
+    { label: "Verified Employers", href: "/employers", icon: Building2 },
     { label: "About Us", href: "/about", icon: Info },
     { label: "Privacy Policy", href: "/privacy", icon: Shield },
     { label: "Terms of Service", href: "/terms", icon: Scale },

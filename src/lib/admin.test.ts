@@ -26,7 +26,7 @@ describe("admin tab model", () => {
     expect(new Set(ADMIN_VIEWS).size).toBe(ADMIN_VIEWS.length);
     expect(ADMIN_VIEWS).toContain("overview");
     expect(ADMIN_VIEWS).toContain("settings");
-    expect(ADMIN_VIEWS).toHaveLength(13);
+    expect(ADMIN_VIEWS).toHaveLength(14);
   });
 
   it("recognises valid views and rejects anything else", () => {

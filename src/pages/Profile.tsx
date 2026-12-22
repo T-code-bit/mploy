@@ -18,6 +18,8 @@ import { uploadUserFile, validateImageUpload } from "@/lib/file-storage";
 import { useAvatarUrl } from "@/lib/avatar";
 import { isAppMode } from "@/lib/app-shell";
 import PaymentReceipts from "@/components/payment/PaymentReceipts";
+import { TrustScoreCard } from "@/components/uniqueness/TrustScore";
+import { WhatsAppAlertsCard } from "@/components/uniqueness/WhatsAppAlerts";
 
 const Profile = () => {
   usePageTitle("Profile Settings");
@@ -224,6 +226,12 @@ const Profile = () => {
               </Button>
             </div>
 
+            {user && (
+              <div className="mt-6 space-y-6">
+                <TrustScoreCard userId={user.id} />
+                <WhatsAppAlertsCard />
+              </div>
+            )}
             {user && <PaymentReceipts userId={user.id} />}
           </motion.div>
         </div>

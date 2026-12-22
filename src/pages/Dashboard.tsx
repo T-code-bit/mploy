@@ -21,6 +21,7 @@ import ApplicationProgress from "@/components/ApplicationProgress";
 import ApplicationStatusHistory from "@/components/ApplicationStatusHistory";
 import { formatExactDateTime } from "@/lib/date-time";
 import { toast } from "sonner";
+import { TrustScoreCard } from "@/components/uniqueness/TrustScore";
 
 const Dashboard = () => {
   usePageTitle("Dashboard", { description: "Track your M-Ploy applications and subscription.", path: "/dashboard" });
@@ -137,6 +138,12 @@ const Dashboard = () => {
 
           {subscriptionTier === "free" && (
             <UpgradeBanner requiredTier="basic" feature="Unlimited job views, all CV templates, and more academy lessons" />
+          )}
+
+          {user && (
+            <div className="mb-8">
+              <TrustScoreCard userId={user.id} compact />
+            </div>
           )}
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">

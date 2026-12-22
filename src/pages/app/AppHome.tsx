@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Briefcase, FileText, GraduationCap, Baby, ShoppingBag, CalendarDays, Bot,
   ChevronRight, MapPin, BadgeCheck, Sparkles, Award, BookOpen, Crown,
-  HelpCircle, Check, LayoutDashboard,
+  HelpCircle, Check, LayoutDashboard, Map as MapIcon, Mic, Users, Trophy,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -31,6 +31,10 @@ const ACTIONS = [
   { href: "/events", label: "Events", icon: CalendarDays, tone: "bg-sky-500/10 text-sky-700 dark:text-sky-300" },
   { href: "/kids", label: "Kids Hub", icon: Baby, tone: "bg-blue-500/10 text-blue-700 dark:text-blue-300" },
   { href: "/shop", label: "Marketplace", icon: ShoppingBag, tone: "bg-rose-500/10 text-rose-700 dark:text-rose-300" },
+  { href: "/counties", label: "Counties", icon: MapIcon, tone: "bg-teal-500/10 text-teal-700 dark:text-teal-300" },
+  { href: "/mock-interview", label: "Mock Interview", icon: Mic, tone: "bg-violet-500/10 text-violet-700 dark:text-violet-300" },
+  { href: "/family", label: "Family", icon: Users, tone: "bg-sky-500/10 text-sky-700 dark:text-sky-300" },
+  { href: "/success", label: "Success Wall", icon: Trophy, tone: "bg-amber-500/10 text-amber-700 dark:text-amber-300" },
 ];
 
 interface HomeJob { id: string; title: string; company: string; location: string | null; is_verified: boolean | null }

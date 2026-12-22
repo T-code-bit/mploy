@@ -59,6 +59,10 @@ const Footer = () => {
                 { label: "Kids Hub", href: "/kids" },
                 { label: "Marketplace", href: "/shop" },
                 { label: "Events", href: "/events" },
+                { label: "Jobs by County", href: "/counties" },
+                { label: "AI Mock Interview", href: "/mock-interview" },
+                { label: "Family Account", href: "/family" },
+                { label: "Success Wall", href: "/success" },
                 { label: "Dashboard", href: "/dashboard" },
                 { label: "Get the M-Ploy App", href: "/download" },
               ].map((link) => (
@@ -93,6 +97,7 @@ const Footer = () => {
               {[
                 { label: "Post a Job", href: "/employer" },
                 { label: "Talent Pool", href: "/employer" },
+                { label: "Verified Employers", href: "/employers" },
                 { label: "Pricing", href: "/#pricing" },
               ].map((link) => (
                 <Link key={link.label} to={link.href} className="text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1 group">

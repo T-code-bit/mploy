@@ -15,7 +15,6 @@ import useAcademyProgress from "@/hooks/useAcademyProgress";
 import { TOTAL_LESSONS, ACADEMY_COURSES } from "@/lib/academy";
 import { SUBSCRIPTION_TIERS } from "@/lib/subscription";
 import ShareApp from "@/components/app/ShareApp";
-import MployMascot from "@/components/app/MployMascot";
 import { useEffect, useRef, useState } from "react";
 import mployLogo from "@/assets/mploy-logo.png";
 
@@ -112,7 +111,6 @@ const AppHome = () => {
             <span aria-hidden="true" className="app-hero-chip app-hero-chip--2">🎓 Certificate</span>
             <span aria-hidden="true" className="app-hero-chip app-hero-chip--3">📄 ATS CV</span>
             <span aria-hidden="true" className="app-hero-chip app-hero-chip--4">🤖 AI Coach</span>
-            <MployMascot />
             <div className="relative">
               <div className="flex items-center gap-3">
                 <img src={mployLogo} alt="" width={48} height={48} className="app-hero-logo h-12 w-12 rounded-2xl bg-white object-contain p-1 shadow-md" />
@@ -130,11 +128,11 @@ const AppHome = () => {
                   <span key={w} aria-hidden="true" className="app-hero-word app-hero-word--gold" style={{ animationDelay: `${380 + i * 160}ms` }}>{w}{" "}</span>
                 ))}
               </h1>
-              <p className="app-hero-sub text-sm leading-relaxed text-teal-50 mt-3.5 max-w-[68%]">
+              <p className="app-hero-sub text-sm leading-relaxed text-teal-50 mt-3.5 max-w-[92%]">
                 Verified jobs, an ATS CV builder, the Skills Academy, Kids learning and a seller
                 marketplace — your whole employability journey in one app.
               </p>
-              <div className="app-hero-cta flex flex-wrap gap-2.5 mt-6 max-w-[72%]">
+              <div className="app-hero-cta flex flex-wrap gap-2.5 mt-6 max-w-full">
                 <Link to="/jobs" className="rounded-full bg-white text-teal-800 px-5 py-2.5 text-sm font-bold shadow-md active:scale-[0.97] transition-transform">Browse jobs →</Link>
                 <button type="button" onClick={() => window.dispatchEvent(new Event("mploy:open-coach"))}
                   className="rounded-full bg-teal-950/35 border border-white/50 text-white px-5 py-2.5 text-sm font-bold active:scale-[0.97] transition-transform">Ask AI Coach</button>

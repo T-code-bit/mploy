@@ -94,7 +94,7 @@
   "rewrites": [
     {
       "source": "/download/mploy.apk",
-      "destination": "https://nlfokrpapmzgazcwfgcp.supabase.co/storage/v1/object/public/app-downloads/mploy-1.4.3.apk"
+      "destination": "https://nlfokrpapmzgazcwfgcp.supabase.co/storage/v1/object/public/app-downloads/mploy-1.4.4.apk"
     },
     {
       "source": "/(.*)",

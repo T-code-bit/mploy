@@ -47,6 +47,15 @@ describe("admin integration settings list", () => {
     expect(withValue.find((s) => s.key === "ai_provider")?.value).toBe("plain-value");
   });
 
+  it("admin UI exposes a field for every registry setting key", () => {
+    // Regression: resend_webhook_secret was in the backend registry but
+    // missing from Admin → Integrations, so it could not be saved.
+    const admin = readFileSync("src/pages/Admin.tsx", "utf8");
+    for (const key of Object.keys(PROVIDER_SETTINGS)) {
+      expect(admin).toContain(`key: "${key}"`);
+    }
+  });
+
   it("database check constraint allows every registry setting key", () => {
     // Regression: openrouter/groq keys were in the registry and UI but not
     // in the DB constraint, so saving them failed in production.

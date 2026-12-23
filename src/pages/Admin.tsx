@@ -291,6 +291,7 @@ interface IntegrationField {
 const INTEGRATION_FIELDS: IntegrationField[] = [
   { key: "resend_api_key", label: "Resend API key", description: "Powers platform emails, job alerts, and broadcasts.", secret: true, placeholder: "re_…" },
   { key: "resend_from_email", label: "Resend From address", description: "A verified Resend sender, e.g. M-Ploy <hello@go-mploy.com>.", secret: false, placeholder: "M-Ploy <hello@go-mploy.com>" },
+  { key: "resend_webhook_secret", label: "Resend webhook secret", description: "Signing secret for the Resend email.received webhook that forwards info@go-mploy.com mail. Paste the whsec_… value from Resend → Webhooks.", secret: true, placeholder: "whsec_…" },
   { key: "paystack_secret_key", label: "Paystack secret key", description: "Enables M-Pesa, cards, and Paystack subscriptions.", secret: true, placeholder: "sk_live_…" },
   { key: "recaptcha_secret_key", label: "reCAPTCHA secret key", description: "Verifies CAPTCHA challenges server-side.", secret: true, placeholder: "6L…" },
   { key: "ai_provider", label: "Career Coach provider", description: "Primary chatbot provider. Fallback chain: Gemini, then OpenRouter, then Groq, then other Gemini models, then OpenAI. The rest of the platform uses Google Gemini.", secret: false, placeholder: "Google Gemini (default)", options: [{ value: "gemini", label: "Google Gemini" }, { value: "openrouter", label: "OpenRouter" }, { value: "groq", label: "Groq" }, { value: "openai", label: "OpenAI" }] },

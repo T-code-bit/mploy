@@ -51,7 +51,7 @@ describe("admin integration settings list", () => {
     // Regression: openrouter/groq keys were in the registry and UI but not
     // in the DB constraint, so saving them failed in production.
     const migration = readFileSync(
-      "supabase/migrations/20261221220000_openrouter_groq_settings.sql",
+      "supabase/migrations/20261223010000_resend_webhook_secret.sql",
       "utf8",
     );
     for (const key of Object.keys(PROVIDER_SETTINGS)) {

@@ -10,7 +10,8 @@
  * public page is added or removed — that is what keeps Google visibility
  * current. Protected routes (dashboard, employer, admin, profile,
  * cv-builder, seller/dashboard, auth, kids parent/learn/quiz) are
- * deliberately excluded and also disallowed in public/robots.txt.
+ * deliberately excluded; they carry X-Robots-Tag/meta noindex instead
+ * (robots.txt must not block crawlers from seeing that noindex).
  *
  * Dynamic pages (e.g. /events/:slug) are NOT listed individually: the
  * static sitemap lists /events, and detail pages are discoverable via
@@ -56,6 +57,12 @@ const ROUTES = [
   { path: "/events", changefreq: "weekly", priority: "0.8" },
   { path: "/sponsors", changefreq: "monthly", priority: "0.7" },
   { path: "/seller/register", changefreq: "monthly", priority: "0.6" },
+  { path: "/sell", changefreq: "monthly", priority: "0.6" },
+  { path: "/employers", changefreq: "weekly", priority: "0.7" },
+  { path: "/counties", changefreq: "weekly", priority: "0.7" },
+  { path: "/family", changefreq: "monthly", priority: "0.5" },
+  { path: "/success", changefreq: "weekly", priority: "0.6" },
+  { path: "/mock-interview", changefreq: "weekly", priority: "0.7" },
   { path: "/download", changefreq: "monthly", priority: "0.8" },
   { path: "/about", changefreq: "monthly", priority: "0.7" },
   { path: "/reviews", changefreq: "weekly", priority: "0.6" },

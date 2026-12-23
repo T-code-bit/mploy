@@ -15,6 +15,7 @@ import AppDownloadBanner from "@/components/AppDownloadBanner";
 import AppShell, { AppShellBottomSpacer } from "@/components/app/AppShell";
 import AppLock from "@/components/app/AppLock";
 import { isAppMode } from "@/lib/app-shell";
+import { robotsMetaForRoute } from "@/lib/seo";
 import { BirthdayConfetti } from "@/components/BirthdayCelebration";
 
 // Route-level code splitting: every page loads on demand.
@@ -89,6 +90,21 @@ const AppOnly = ({ websiteTo, children }: { websiteTo: string; children: React.R
 /** /settings resolves per surface: app settings in the app, website profile settings in a browser. */
 const SettingsRedirect = () => <Navigate to={isAppMode() ? "/app/settings" : "/profile"} replace />;
 
+/** Keeps meta robots correct per route: private/app/gated = noindex. */
+const RouteRobots = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    let el = document.head.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    if (!el) {
+      el = document.createElement("meta");
+      el.name = "robots";
+      document.head.appendChild(el);
+    }
+    el.content = robotsMetaForRoute(pathname);
+  }, [pathname]);
+  return null;
+};
+
 const queryClient = new QueryClient();
 
 const RouteFallback = () => (
@@ -145,6 +161,7 @@ const App = () => (
       <BrowserRouter>
         <AuthProvider>
           <ScrollToTop />
+          <RouteRobots />
           <HashScroll />
           <BirthdayConfetti />
           <AppShell />

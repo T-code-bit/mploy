@@ -11,6 +11,7 @@ const NotFound = () => {
 
   useEffect(() => {
     document.title = "Page Not Found | M-Ploy";
+    document.head.querySelector<HTMLMetaElement>('meta[name="robots"]')?.setAttribute("content", "noindex, nofollow");
     console.error("404 Error: User attempted to access non-existent route:", location.pathname);
   }, [location.pathname]);
 

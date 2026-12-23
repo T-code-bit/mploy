@@ -1,20 +1,17 @@
 # M-Ploy (https://www.go-mploy.com) - Kenya career platform
-# A single group applies to every crawler: named-bot groups would override
-# the wildcard group and silently drop the Disallow rules below.
+# Private/app routes (/admin, /dashboard, /profile, /cv-builder, /auth,
+# /employer, /checkout, /seller/dashboard, /kids/parent|learn|quiz, ...)
+# are intentionally NOT disallowed here: crawlers must be able to fetch
+# them to see the X-Robots-Tag: noindex header (vercel.json) and meta
+# noindex, which is what removes them from Google's index. A Disallow
+# would block that and keep already-indexed URLs listed.
+# A single group applies to every crawler: named-bot groups would
+# override the wildcard group and silently drop the rules below.
 
 User-agent: *
 Allow: /
-Disallow: /dashboard
-Disallow: /employer$
-Disallow: /employer/
-Disallow: /admin
-Disallow: /profile
-Disallow: /auth
-Disallow: /reset-password
-Disallow: /cv-builder
-Disallow: /seller/dashboard
-Disallow: /kids/parent
-Disallow: /kids/learn
-Disallow: /kids/quiz
+# Literal structured-data search template URLs, if ever linked/crawled.
+Disallow: /*?q={
+Disallow: /offline.html
 
 Sitemap: https://www.go-mploy.com/sitemap.xml

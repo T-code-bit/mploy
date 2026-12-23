@@ -32,3 +32,6 @@ project_id = "nlfokrpapmzgazcwfgcp"
 
   [functions.cv-revamp]
     verify_jwt = true
+
+  [functions.resend-inbound]
+    verify_jwt = false

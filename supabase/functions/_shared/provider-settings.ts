@@ -1,6 +1,7 @@
 export const PROVIDER_SETTINGS = {
   resend_api_key: { secret: true },
   resend_from_email: { secret: false },
+  resend_webhook_secret: { secret: true },
   paystack_secret_key: { secret: true },
   recaptcha_secret_key: { secret: true },
   ai_provider: { secret: false },

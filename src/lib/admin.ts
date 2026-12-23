@@ -21,6 +21,7 @@ export const ADMIN_VIEWS = [
   "kids",
   "marketplace",
   "events",
+  "sponsors",
   "success",
   "settings",
 ] as const;

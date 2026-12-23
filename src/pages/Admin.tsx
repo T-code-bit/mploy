@@ -14,6 +14,7 @@ import {
   BarChart3,
   Briefcase,
   CalendarDays,
+  Handshake,
   Check,
   CreditCard,
   DollarSign,
@@ -66,6 +67,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import AdminEvents from "@/components/admin/AdminEvents";
+import AdminSponsors from "@/components/admin/AdminSponsors";
 import AdminSuccess from "@/components/admin/AdminSuccess";
 import KidsPinReset from "@/components/admin/KidsPinReset";
 import JobDescriptionEditor from "@/components/JobDescriptionEditor";
@@ -257,6 +259,7 @@ const NAV: { key: AdminView; label: string; icon: LucideIcon }[] = [
   { key: "kids", label: "Kids Oversight", icon: Sparkles },
   { key: "marketplace", label: "Marketplace", icon: Store },
   { key: "events", label: "Events", icon: CalendarDays },
+  { key: "sponsors", label: "Sponsors", icon: Handshake },
   { key: "success", label: "Success & Verified", icon: Star },
   { key: "settings", label: "Integrations", icon: Settings },
 ];
@@ -2763,6 +2766,9 @@ const Admin = () => {
 
       case "events":
         return <AdminEvents />;
+
+      case "sponsors":
+        return <AdminSponsors />;
 
       case "success":
         return <AdminSuccess />;

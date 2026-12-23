@@ -48,6 +48,7 @@ const SellerRegister = lazy(() => import("./pages/SellerRegister"));
 const SellerDashboard = lazy(() => import("./pages/SellerDashboard"));
 const SellerGuide = lazy(() => import("./pages/SellerGuide"));
 const Events = lazy(() => import("./pages/Events"));
+const Sponsors = lazy(() => import("./pages/Sponsors"));
 const EventDetail = lazy(() => import("./pages/EventDetail"));
 const DownloadPage = lazy(() => import("./pages/Download"));
 const Family = lazy(() => import("./pages/Family"));
@@ -204,6 +205,7 @@ const App = () => (
               <Route path="/counties" element={<Counties />} />
               <Route path="/mock-interview" element={<MockInterview />} />
               <Route path="/events" element={<Events />} />
+              <Route path="/sponsors" element={<Sponsors />} />
               <Route path="/events/:slug" element={<EventDetail />} />
               <Route path="/shop" element={<Shop />} />
               <Route path="/sell" element={<SellerGuide />} />

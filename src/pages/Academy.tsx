@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
+import SponsoredSlots from "@/components/SponsoredSlots";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -122,6 +123,7 @@ const Academy = () => {
           )}
 
           <PlanAllowance currentTier={subscriptionTier} />
+          <div className="mt-6"><SponsoredSlots placement="academy" /></div>
           <div className="mt-6"><CertificateCard completedCount={completed.length} /></div>
 
           <div className="flex flex-col sm:flex-row gap-3 mb-6">

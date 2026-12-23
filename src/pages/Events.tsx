@@ -5,6 +5,7 @@ import { AlertTriangle, CalendarDays, Mail, Search } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import EventCard from "@/components/events/EventCard";
+import SponsoredSlots from "@/components/SponsoredSlots";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -109,6 +110,7 @@ const Events = () => {
             </p>
           </div>
 
+          <div className="mb-10"><SponsoredSlots placement="events" /></div>
           {/* Search + category filter */}
           <Card className="mb-10 grid gap-4 p-4 sm:grid-cols-[1fr_220px]">
             <div className="relative">

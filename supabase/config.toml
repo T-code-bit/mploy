@@ -35,3 +35,6 @@ project_id = "nlfokrpapmzgazcwfgcp"
 
   [functions.resend-inbound]
     verify_jwt = false
+
+  [functions.sponsor-enquiry]
+    verify_jwt = false

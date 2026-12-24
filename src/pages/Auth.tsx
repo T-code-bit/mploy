@@ -9,7 +9,6 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Briefcase, GraduationCap, ArrowRight, Shield, KeyRound } from "lucide-react";
 import { toast } from "sonner";
-import { motion } from "framer-motion";
 import mployLogo from "@/assets/mploy-logo.png";
 import usePageTitle from "@/hooks/usePageTitle";
 import { friendlyAuthError, isReservedEmail, RESERVED_EMAIL_MESSAGE } from "@/lib/auth-errors";
@@ -31,9 +30,13 @@ const Auth = () => {
   });
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, userRole, hats, loading: authLoading } = useAuth();
+  const { user, userRole, hats, loading: authLoading, roleLoading } = useAuth();
   const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<"login" | "signup">("login");
+  const [activeTab, setActiveTab] = useState<"login" | "signup">(() =>
+    ["signup", "sign-up", "register"].includes(new URLSearchParams(window.location.search).get("tab") ?? "")
+      ? "signup"
+      : "login",
+  );
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [loginEmployerCode, setLoginEmployerCode] = useState("");
@@ -93,12 +96,25 @@ const Auth = () => {
   };
 
   useEffect(() => {
-    fetch(`${supabaseUrl}/functions/v1/google-auth?action=status`, {
-      headers: { apikey: supabaseAnonKey },
-    })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((result) => setCustomGoogleConfigured(Boolean(result?.configured)))
-      .catch(() => setCustomGoogleConfigured(false));
+    // Cached + deferred: this edge call can cold-start for 1-2s and must not
+    // compete with the signup form on mobile data.
+    try {
+      const cached = sessionStorage.getItem("mploy-google-auth-configured");
+      if (cached !== null) { setCustomGoogleConfigured(cached === "1"); return; }
+    } catch { /* ignore */ }
+    const t = window.setTimeout(() => {
+      fetch(`${supabaseUrl}/functions/v1/google-auth?action=status`, {
+        headers: { apikey: supabaseAnonKey },
+      })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((result) => {
+          const configured = Boolean(result?.configured);
+          setCustomGoogleConfigured(configured);
+          try { sessionStorage.setItem("mploy-google-auth-configured", configured ? "1" : "0"); } catch { /* ignore */ }
+        })
+        .catch(() => setCustomGoogleConfigured(false));
+    }, 1200);
+    return () => window.clearTimeout(t);
   }, []);
 
   useEffect(() => {
@@ -132,20 +148,20 @@ const Auth = () => {
   // Once the session and the authoritative role (user_roles) are known,
   // send the user where they were headed, or to their role home.
   useEffect(() => {
-    if (!authLoading && user && !userRole && hats.seller) {
+    if (!authLoading && !roleLoading && user && !userRole && hats.seller) {
       sessionStorage.removeItem(RETURN_TO_KEY);
       navigate(returnTo ?? "/profile", { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, navigate, user, userRole, hats.seller]);
+  }, [authLoading, roleLoading, navigate, user, userRole, hats.seller]);
 
   useEffect(() => {
-    if (!authLoading && user && userRole) {
+    if (!authLoading && !roleLoading && user && userRole) {
       sessionStorage.removeItem(RETURN_TO_KEY);
       navigate(userRole === "admin" ? "/admin" : destinationFor(userRole), { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, navigate, user, userRole]);
+  }, [authLoading, roleLoading, navigate, user, userRole]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -178,8 +194,11 @@ const Auth = () => {
       });
       if (error) throw error;
       toast.success(`Welcome, ${displayNameFor(data.user)}!`);
-      // Role is resolved from user_roles by AuthContext; the effect above
-      // performs the final redirect (honouring any return-to destination).
+      // Optimistic redirect: don't sit on the form waiting for the role
+      // lookup. Employer/admin hats resolve in the background and their
+      // guards still wait for the authoritative role.
+      sessionStorage.removeItem(RETURN_TO_KEY);
+      navigate(destinationFor("job_seeker"), { replace: true });
     } catch (err: any) {
       toast.error(friendlyAuthError(err?.message));
     } finally {
@@ -249,6 +268,10 @@ const Auth = () => {
         toast.success("Account created. Check your email to confirm, then sign in.");
       } else {
         toast.success(`Welcome, ${displayNameFor(data.user, fullName)}! Your account is ready.`);
+        // Signup always creates a job seeker: go straight to the dashboard
+        // instead of waiting for profile/role queries to resolve.
+        sessionStorage.removeItem(RETURN_TO_KEY);
+        navigate(destinationFor("job_seeker"), { replace: true });
       }
     } catch (err: any) {
       toast.error(friendlyAuthError(err?.message));
@@ -354,12 +377,7 @@ const Auth = () => {
       </div>
 
       <div className="flex min-w-0 flex-1 items-center justify-center bg-mesh p-3 sm:p-6">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="w-full max-w-md"
-        >
+<div className="w-full max-w-md">
           <div className="lg:hidden flex items-center gap-2.5 mb-8 justify-center">
             <img src={mployLogo} alt="M-Ploy" className="h-8 w-8 rounded-lg" />
             <span className="font-display text-xl font-bold text-foreground tracking-tight">M-Ploy</span>
@@ -524,7 +542,7 @@ const Auth = () => {
               </TabsContent>
             </Tabs>
           </div>
-        </motion.div>
+        </div>
       </div>
     </div>
   );

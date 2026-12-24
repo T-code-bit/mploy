@@ -53,7 +53,7 @@ describe("premium CV polish", () => {
   it("app banner and chat hidden in builder", () => {
     const app = readFileSync("src/App.tsx", "utf8");
     expect(app).toContain("isCvBuilder");
-    expect(app).toContain("!isKids && !isCvBuilder && <DeferredChatbot />");
-    expect(app).toContain("!isKids && !isAdmin && !isCvBuilder && <AppDownloadBanner />");
+    expect(app).toContain("!isKids && !isCvBuilder && !isAuth && <DeferredChatbot />");
+    expect(app).toContain("!isKids && !isAdmin && !isCvBuilder && !isAuth && <AppDownloadBanner />");
   });
 });

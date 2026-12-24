@@ -44,10 +44,12 @@ interface ProtectedRouteProps {
 }
 
 const ProtectedRoute = ({ children, requiredRole }: ProtectedRouteProps) => {
-  const { user, userRole, roles, hats, loading } = useAuth();
+  const { user, userRole, roles, hats, loading, roleLoading } = useAuth();
   const location = useLocation();
 
-  if (loading) {
+  // Optimistic render for job-seeker/role-free areas once a session exists;
+  // privileged areas still wait for the authoritative role lookup.
+  if (loading || (user && roleLoading && (requiredRole === "employer" || requiredRole === "admin"))) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background" role="status" aria-label="Loading">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />

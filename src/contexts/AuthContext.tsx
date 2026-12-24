@@ -28,6 +28,8 @@ interface AuthContextType {
   activeHat: Hat;
   setActiveHat: (hat: Hat) => void;
   loading: boolean;
+  /** True while user_roles lookup is in flight; UI may render optimistically. */
+  roleLoading: boolean;
   subscriptionTier: SubscriptionTier;
   subscriptionEnd: string | null;
   subscriptionLoading: boolean;
@@ -46,6 +48,7 @@ const AuthContext = createContext<AuthContextType>({
   activeHat: "job_seeker",
   setActiveHat: () => {},
   loading: true,
+  roleLoading: true,
   subscriptionTier: "free",
   subscriptionEnd: null,
   subscriptionLoading: false,
@@ -103,6 +106,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try { localStorage.setItem("mploy-active-hat", hat); } catch { /* ignore */ }
   }, []);
   const [loading, setLoading] = useState(true);
+  const [roleLoading, setRoleLoading] = useState(true);
   const [subscriptionTier, setSubscriptionTier] = useState<SubscriptionTier>("free");
   const [subscriptionEnd, setSubscriptionEnd] = useState<string | null>(null);
   const [subscriptionLoading, setSubscriptionLoading] = useState(false);
@@ -112,7 +116,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       const profileRequest = supabase
         .from("profiles")
-        .select("*")
+        .select("id,user_id,full_name,avatar_url,bio,about,phone,address,role")
         .eq("user_id", authUser.id)
         .maybeSingle();
       const roleRequest = supabase
@@ -185,6 +189,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       console.error("Failed to load profile:", err);
       setProfile(fallback);
       setUserRole("job_seeker");
+    } finally {
+      setRoleLoading(false);
     }
   }, [activeHat]);
 
@@ -234,11 +240,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setSession(nextSession);
         setUser(nextSession?.user ?? null);
         if (nextSession?.user) {
-          // Keep `loading` true until the role is resolved (bounded by the
-          // timeout in fetchProfile) so guards never flash or spin forever.
+          // Optimistic: a fresh signup is always a job seeker (least
+          // privilege), so render/redirect immediately with the fallback
+          // profile while user_roles resolves in the background.
+          // Privileged guards (employer/admin) still wait on roleLoading,
+          // and all data stays RLS-protected server-side.
           const authUser = nextSession.user;
+          setProfile((prev) => prev ?? fallbackProfile(authUser));
+          setUserRole((prev) => prev ?? "job_seeker");
+          setLoading(false);
+          setRoleLoading(true);
           window.setTimeout(() => {
-            void fetchProfile(authUser).finally(() => setLoading(false));
+            void fetchProfile(authUser);
           }, 0);
         } else {
           setProfile(null);
@@ -248,6 +261,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           setSubscriptionTier("free");
           setSubscriptionEnd(null);
           setLoading(false);
+          setRoleLoading(false);
         }
       },
     );
@@ -260,9 +274,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     if (session) {
-      refreshSubscription();
-      const interval = setInterval(refreshSubscription, 60000);
-      return () => clearInterval(interval);
+      // Defer the (cold-start prone) subscription edge call off the
+      // signup/login critical path; free tier is the safe default meanwhile.
+      const kickoff = window.setTimeout(() => void refreshSubscription(), 2500);
+      const interval = setInterval(refreshSubscription, 300000);
+      return () => { window.clearTimeout(kickoff); clearInterval(interval); };
     }
   }, [session, refreshSubscription]);
 
@@ -278,7 +294,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <AuthContext.Provider value={{
-      user, session, profile, userRole, roles, hats, activeHat, setActiveHat, loading,
+      user, session, profile, userRole, roles, hats, activeHat, setActiveHat, loading, roleLoading,
       subscriptionTier, subscriptionEnd, subscriptionLoading,
       refreshSubscription, refreshProfile, signOut,
     }}>

@@ -7,16 +7,22 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { KidsModeProvider } from "@/contexts/KidsModeContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
-import CookieConsent from "@/components/CookieConsent";
-import BackToTop from "@/components/BackToTop";
 import ScrollToTop from "@/components/ScrollToTop";
-import PromoBanners from "@/components/PromoBanners";
-import AppDownloadBanner from "@/components/AppDownloadBanner";
-import AppShell, { AppShellBottomSpacer } from "@/components/app/AppShell";
+import { AppShellBottomSpacer } from "@/components/app/AppShell";
 import AppLock from "@/components/app/AppLock";
 import { isAppMode } from "@/lib/app-shell";
 import { robotsMetaForRoute } from "@/lib/seo";
-import { BirthdayConfetti } from "@/components/BirthdayCelebration";
+
+// Non-critical chrome loads on demand so the auth/first paint bundle stays
+// light on mobile data (signup speed).
+const CookieConsent = lazy(() => import("@/components/CookieConsent"));
+const BackToTop = lazy(() => import("@/components/BackToTop"));
+const PromoBanners = lazy(() => import("@/components/PromoBanners"));
+const AppDownloadBanner = lazy(() => import("@/components/AppDownloadBanner"));
+const AppShell = lazy(() => import("@/components/app/AppShell"));
+const BirthdayConfetti = lazy(() =>
+  import("@/components/BirthdayCelebration").then((m) => ({ default: m.BirthdayConfetti })),
+);
 
 // Route-level code splitting: every page loads on demand.
 const Index = lazy(() => import("./pages/Index"));
@@ -142,14 +148,17 @@ const AdultChrome = () => {
   // CV builder is a focus workspace: no app banner, promos or chat
   // bubble competing with the form / sticky mobile actions.
   const isCvBuilder = pathname === "/cv-builder";
+  // Auth is a focus form: no promos/banners/chatbot competing for bandwidth
+  // or attention while someone is signing up.
+  const isAuth = pathname === "/auth" || pathname === "/reset-password";
   return (
-    <>
+    <Suspense fallback={null}>
       <CookieConsent />
-      {!isKids && !isCvBuilder && <BackToTop />}
-      {!isKids && !isCvBuilder && <DeferredChatbot />}
-      {!isKids && !isAdmin && !isCvBuilder && <PromoBanners />}
-      {!isKids && !isAdmin && !isCvBuilder && <AppDownloadBanner />}
-    </>
+      {!isKids && !isCvBuilder && !isAuth && <BackToTop />}
+      {!isKids && !isCvBuilder && !isAuth && <DeferredChatbot />}
+      {!isKids && !isAdmin && !isCvBuilder && !isAuth && <PromoBanners />}
+      {!isKids && !isAdmin && !isCvBuilder && !isAuth && <AppDownloadBanner />}
+    </Suspense>
   );
 };
 
@@ -163,8 +172,8 @@ const App = () => (
           <ScrollToTop />
           <RouteRobots />
           <HashScroll />
-          <BirthdayConfetti />
-          <AppShell />
+          <Suspense fallback={null}><BirthdayConfetti /></Suspense>
+          <Suspense fallback={null}><AppShell /></Suspense>
           <AppLock />
           <Suspense fallback={<RouteFallback />}>
             <Routes>
